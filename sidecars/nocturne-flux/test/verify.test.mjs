@@ -63,6 +63,9 @@ test('3. 配置校验锁定深空黑曜、开启 3D 周期表，且屏蔽未保�
   assert.equal(cfg.palette, 'obsidian');
   assert.equal(cfg.themeOverride, 'dark');
   assert.equal(cfg.accentTone, 'iris');
+  assert.equal(cfg.convRipple, 'subtle');
+  assert.equal(cfg.homeLayout, 'classic');
+  assert.equal(cfg.composerRestyle, true);
   assert.equal(cfg.periodicModelPicker, 'keyboard3d');
   assert.equal(cfg.mascot, 'off');
   assert.equal(cfg.telemetryModule, 'off');

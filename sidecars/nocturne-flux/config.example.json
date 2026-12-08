@@ -12,7 +12,7 @@
   "targetFps": "180",
   "homeRipple": true,
   "homeGlow": true,
-  "convRipple": "off",
+  "convRipple": "subtle",
   "darkAuraStyle": "prism",
   "darkAura": "balanced",
   "smoothCaret": true,

@@ -303,21 +303,22 @@
     } catch {}
   }
 
-  function isAppearanceDialog(dlg) {
-    if (!dlg) return false;
-    const text = String(dlg.textContent || '');
-    return /(Appearance|外观|Theme|主题)/i.test(text);
-  }
+  const APPEARANCE_TITLES = new Set([
+    'Appearance', '外观', '外觀', '外観', '외관', '모양',
+    'Apariencia', 'Apparence', 'Darstellung', 'Erscheinungsbild', 'Görünüm',
+  ]);
 
-  function findMountTarget(dlg) {
-    const candidates = dlg.querySelectorAll('main, [role="tabpanel"], .overflow-y-auto, section');
-    for (const el of candidates) {
-      const txt = String(el.textContent || '');
-      if (/(Theme|Appearance|主题|外观)/i.test(txt) && el.clientHeight > 120) {
-        return el;
-      }
+  function findAppearancePanel(doc) {
+    if (!doc) return null;
+    const h2List = Array.from(doc.querySelectorAll('[role="dialog"] h2') || []);
+    const anchor =
+      h2List.find((h2) => h2.getAttribute?.('data-prism-anchor') === 'appearance') ||
+      doc.querySelector?.('[role="dialog"] [data-prism-anchor="appearance"]') ||
+      h2List.find((h2) => APPEARANCE_TITLES.has(String(h2.textContent || '').trim()));
+    if (anchor) {
+      return anchor.closest('div.p-6') || anchor.parentElement?.parentElement || anchor.parentElement;
     }
-    return dlg;
+    return null;
   }
 
   function buildPanel(win, doc) {
@@ -420,16 +421,15 @@
 
     const tryInject = () => {
       if (destroyed) return;
-      if (doc.getElementById(PANEL_ID)) return;
-      const dialogs = doc.querySelectorAll('[role="dialog"]');
-      for (const dlg of dialogs) {
-        if (!isAppearanceDialog(dlg)) continue;
-        const target = findMountTarget(dlg);
-        if (target && !target.querySelector('#' + PANEL_ID)) {
-          target.appendChild(buildPanel(win, doc));
-          break;
-        }
+      const target = findAppearancePanel(doc);
+      const existing = doc.getElementById(PANEL_ID);
+      if (!target) {
+        if (existing) existing.remove();
+        return;
       }
+      if (existing && target.contains(existing)) return;
+      if (existing) existing.remove();
+      target.appendChild(buildPanel(win, doc));
     };
 
     const obs = typeof MutationObserver === 'function'
