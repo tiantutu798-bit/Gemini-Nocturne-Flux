@@ -8,6 +8,15 @@
       "env": {
         "USAGE_MONITOR_PLUGIN_DATA": "${PLUGIN_DATA}"
       }
+    },
+    "nocturne-flux": {
+      "command": "node",
+      "args": [
+        "${PLUGIN_ROOT}/sidecars/nocturne-flux/mcp-entry.mjs"
+      ],
+      "env": {
+        "NOCTURNE_FLUX_PLUGIN_DATA": "${PLUGIN_DATA}"
+      }
     }
   }
 }

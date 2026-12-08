@@ -1,0 +1,28 @@
+{
+  "name": "nocturne-flux",
+  "version": "1.0.0",
+  "description": "Nocturne Flux (墨曜流光) — Curated Obsidian Dark optical UI, rim glow, damped-spring motion, cut-crystal effort slider, and built-in 3D periodic model picker for Google Antigravity.",
+  "license": "GPL-3.0-only",
+  "private": false,
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "inject": "node inject.js",
+    "watch": "node inject.js --watch",
+    "remove": "node remove.js",
+    "install:plugin": "node tools/install.cjs",
+    "uninstall:plugin": "node tools/install.cjs --uninstall",
+    "status": "node tools/install.cjs --status",
+    "test": "node test/verify.test.mjs"
+  },
+  "keywords": [
+    "antigravity",
+    "obsidian-dark",
+    "optical-ui",
+    "theme",
+    "webgl2",
+    "cdp",
+    "nocturne-flux"
+  ]
+}

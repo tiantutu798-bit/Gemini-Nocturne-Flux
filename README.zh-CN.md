@@ -2,9 +2,9 @@
 
 <img src="assets/logo.svg" alt="Antigravity Usage & Speed Monitor Logo" width="84" />
 
-# Antigravity Usage & Speed Monitor (Gemini 定制增强版)
+# Gemini Nocturne Flux · 用量监控 + 墨曜流光整合版
 
-Google Antigravity 2.0、Antigravity IDE 与 Antigravity CLI 的本地用量、速率、上下文与配额监控插件（基于 [`yuhuan-dev/antigravity-usage-monitor`](https://github.com/yuhuan-dev/antigravity-usage-monitor) 二次开发），无外部 npm 依赖。
+Google Antigravity 2.0、Antigravity IDE 与 Antigravity CLI 的**一站式本地用量监控 + 深空黑曜光学流光美化与 3D 元素周期表整合插件**（原 [`tiantutu798-bit/Gemini`](https://github.com/tiantutu798-bit/Gemini) `sidecars/panel/` 核心零改动，并行集成 [`Nocturne Flux`](sidecars/nocturne-flux/README.md) 美化模块），无外部 npm 依赖，只需启用这一个插件即可同时生效。
 
 [![Version](https://img.shields.io/badge/version-v1.6.0-10b981?style=flat-square)](https://github.com/tiantutu798-bit/Gemini/releases/tag/v1.6.0)
 [![Stars](https://img.shields.io/github/stars/tiantutu798-bit/Gemini?style=flat-square&color=f59e0b)](https://github.com/tiantutu798-bit/Gemini/stargazers)
@@ -25,6 +25,20 @@ Google Antigravity 2.0、Antigravity IDE 与 Antigravity CLI 的本地用量、�
 [下载源码压缩包 (`main.zip`)](https://github.com/tiantutu798-bit/Gemini/archive/refs/heads/main.zip) · [查看上游原仓库 (`yuhuan-dev/antigravity-usage-monitor`)](https://github.com/yuhuan-dev/antigravity-usage-monitor)
 
 </div>
+
+---
+
+## 🌌 整合版新增：内置 Nocturne Flux · 墨曜流光美化套件
+
+> [!IMPORTANT]
+> 本整合仓库采用 **GNU GPL v3.0 only** 开源协议，完整保留原 [`tiantutu798-bit/Gemini`](https://github.com/tiantutu798-bit/Gemini)（基于 [`yuhuan-dev/antigravity-usage-monitor`](https://github.com/yuhuan-dev/antigravity-usage-monitor)）的全部代码与 Git 提交历史（`sidecars/panel/` 一字节未改），并在独立子目录 [`sidecars/nocturne-flux/`](sidecars/nocturne-flux/README.md) 中集成衍生自 **[Obsidian Prism](https://github.com/RMvdesi/obsidian-prism)**（by [@RMvdesi](https://github.com/RMvdesi)，修改日期：2026-12-08）的精简流光美学模块。完整法定署名与上游 MIT 声明保留于根目录 [`NOTICE`](NOTICE) 与 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)。
+
+- **单插件双核零冲突启停**：通过 [`mcp_config.json`](mcp_config.json) 并行注册第二个 **0 上下文 Token 损耗**的 MCP 宿主保活入口（`sidecars/nocturne-flux/mcp-entry.mjs`）；启用插件时监控与流光美化同步上线，关闭插件时两者自动无痕清理退出。
+- **纯净深空黑曜单主题 + Smoked Obsidian 切面**：裁剪冗余深浅主题，支持 5 档强调色、3 档圆角、代码等宽字体/编程连字与 4 档环境光浓度。
+- **全套流光与细腻微动效**：近场边框流光、首页/对话页字符波纹与首页底部光晕、深色语义余晖（极夜琉纱 / 幽邃光晕 + 浓度 + 帧率上限）、五级水墨流式吐字淡入、阻尼弹簧、平滑打字光标、微动态图标、回到底部高速惯性滚落。
+- **气泡、图标与局部色彩统一**：用户消息气泡光学质感（`prism` / `aura`）、双色棱镜权限图标（`duotone`）、模型星标着色、扩展面板防闪白（24 变量同步）与终端区深色美化。
+- **内置 3D 元素周期表 & 推理切工水晶**：长按底部模型按钮呼出内置完整 3D 键盘光效周期表（零外部 DLC）；模型菜单内置星空推理滑块，Orchestrator 自动呈现折射切工水晶条。
+- **独立外观设置与配置隔离**：在 Antigravity **设置 → 外观** 底部直接展开「Nocturne Flux · 墨曜流光」面板微调 21 项开关，配置独立存放在 `${PLUGIN_DATA}/nocturne-flux-config.json`，与用量监控 `settings.json` 互不干扰。
 
 ---
 
@@ -267,18 +281,18 @@ Google Antigravity 2.0、Antigravity IDE 与 Antigravity CLI 的本地用量、�
 
 ```powershell
 # Windows PowerShell
-git clone https://github.com/tiantutu798-bit/Gemini.git "$env:USERPROFILE\.gemini\config\plugins\usage-monitor"
+git clone https://github.com/tiantutu798-bit/Gemini-Nocturne-Flux.git "$env:USERPROFILE\.gemini\config\plugins\usage-monitor"
 ```
 
 ```bash
 # macOS / Linux
-git clone https://github.com/tiantutu798-bit/Gemini.git ~/.gemini/config/plugins/usage-monitor
+git clone https://github.com/tiantutu798-bit/Gemini-Nocturne-Flux.git ~/.gemini/config/plugins/usage-monitor
 ```
 
 也可以直接在 Antigravity 对话中执行：
 
 ```text
-把 https://github.com/tiantutu798-bit/Gemini 克隆到 ~/.gemini/config/plugins/usage-monitor 并启用插件
+把 https://github.com/tiantutu798-bit/Gemini-Nocturne-Flux 克隆到 ~/.gemini/config/plugins/usage-monitor 并启用插件
 ```
 
 ### 方式二：下载源码压缩包

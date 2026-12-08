@@ -1,0 +1,8 @@
+node_modules/
+config.json
+.daemon.pid
+.bundle-cache.json
+watch.log
+*.log
+.DS_Store
+Thumbs.db

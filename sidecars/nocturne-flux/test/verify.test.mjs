@@ -1,0 +1,165 @@
+// Nocturne Flux (墨曜流光) — 自动化构建、语法、主题裁剪与开源合规验证套件
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+
+const require = createRequire(import.meta.url);
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+const {
+  USER_DEFAULT_CONFIG,
+  normalizeConfig,
+  validateConfigEntry,
+} = require(path.join(ROOT, 'src', 'config', 'config.cjs'));
+const { createFluxBuilder } = require(path.join(ROOT, 'src', 'builder.cjs'));
+
+let passed = 0;
+function test(name, fn) {
+  try {
+    fn();
+    passed += 1;
+    console.log(`  [PASS] ${name}`);
+  } catch (err) {
+    console.error(`  [FAIL] ${name}`);
+    console.error(err);
+    process.exitCode = 1;
+  }
+}
+
+console.log('Running Nocturne Flux verification suite...\n');
+
+test('1. 开源合规文件完整存在 (LICENSE, NOTICE, THIRD_PARTY_NOTICES.md)', () => {
+  for (const rel of ['LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES.md', 'package.json']) {
+    const p = path.join(ROOT, rel);
+    assert.ok(fs.existsSync(p), `Missing required file: ${rel}`);
+    assert.ok(fs.statSync(p).size > 50, `File unexpectedly empty: ${rel}`);
+  }
+  const notice = fs.readFileSync(path.join(ROOT, 'NOTICE'), 'utf8');
+  assert.match(notice, /RMvdesi/);
+  assert.match(notice, /GPL-3\.0/);
+});
+
+test('2. style.css 已彻底剔除其他 3 套主题，仅保留深空黑曜 (Obsidian Dark)', () => {
+  const css = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
+  assert.ok(css.includes('data-ag-cs-palette="obsidian"'), 'Obsidian Dark palette must exist');
+  assert.ok(!css.includes('data-ag-cs-palette="warm"'), 'Warm Charcoal palette should be pruned');
+  assert.ok(!css.includes('alabaster'), 'Warm Alabaster light palette should be pruned');
+  assert.ok(!css.includes('data-ag-cs-theme="light"'), 'Light theme rules should be pruned');
+
+  let depth = 0;
+  for (const ch of css) {
+    if (ch === '{') depth += 1;
+    else if (ch === '}') depth -= 1;
+    assert.ok(depth >= 0, 'Unbalanced closing brace in style.css');
+  }
+  assert.equal(depth, 0, 'Unclosed brace in style.css');
+});
+
+test('3. 配置校验锁定深空黑曜、开启 3D 周期表，且屏蔽未保留模块', () => {
+  const cfg = normalizeConfig({ palette: 'warm', themeOverride: 'light', accentTone: 'iris', mascot: 'quad' });
+  assert.equal(cfg.palette, 'obsidian');
+  assert.equal(cfg.themeOverride, 'dark');
+  assert.equal(cfg.accentTone, 'iris');
+  assert.equal(cfg.periodicModelPicker, 'keyboard3d');
+  assert.equal(cfg.mascot, 'off');
+  assert.equal(cfg.telemetryModule, 'off');
+  assert.equal(cfg.thoughtTranslate, 'off');
+  assert.equal(validateConfigEntry('accentTone', 'cobalt'), true);
+  assert.equal(validateConfigEntry('accentTone', 'invalid-color'), false);
+  assert.equal(validateConfigEntry('periodicModelPicker', 'keyboard3d'), true);
+  assert.equal(validateConfigEntry('periodicModelPicker', 'standard'), false);
+});
+
+const builder = createFluxBuilder(ROOT);
+
+test('4. Core 通道编译成功且通过 V8 语法解析 (vm.Script)', () => {
+  const expr = builder.buildCoreExpression(USER_DEFAULT_CONFIG);
+  assert.ok(expr.length > 50_000, 'Core bundle unexpectedly small');
+  new vm.Script(expr, { filename: 'nocturne-flux-core.js' });
+  console.log(`         Core bundle: ${(Buffer.byteLength(expr, 'utf8') / 1024).toFixed(1)} KB`);
+});
+
+test('5. 3D 元素周期表内置直出编译成功且无外部 DLC 限制', () => {
+  const expr = builder.buildPeriodic3dExpression(USER_DEFAULT_CONFIG);
+  assert.ok(expr.length > 100_000, '3D Periodic Picker bundle unexpectedly small');
+  assert.ok(expr.includes('keyboard3d'), '3D mode must be active');
+  new vm.Script(expr, { filename: 'nocturne-flux-periodic3d.js' });
+  assert.equal(builder.buildPeriodic3dExpression({ periodicModelPicker: 'off' }), '');
+  console.log(`         3D Periodic Picker bundle: ${(Buffer.byteLength(expr, 'utf8') / 1024).toFixed(1)} KB`);
+});
+
+test('6. 推理等级滑块 & 切工水晶编译通过 V8 语法解析', () => {
+  const expr = builder.buildEffortSliderExpression(USER_DEFAULT_CONFIG);
+  assert.ok(expr.length > 10_000, 'Effort Slider bundle unexpectedly small');
+  new vm.Script(expr, { filename: 'nocturne-flux-effort.js' });
+  assert.equal(builder.buildEffortSliderExpression({ effortSliderModule: 'off' }), '');
+  console.log(`         Effort Slider + Crystal bundle: ${(Buffer.byteLength(expr, 'utf8') / 1024).toFixed(1)} KB`);
+});
+
+test('7. 工作台防闪白/终端/惯性滚落与视觉气泡双色图标编译通过', () => {
+  const wbExpr = builder.buildWorkbenchExpression(USER_DEFAULT_CONFIG);
+  assert.ok(wbExpr.length > 10_000);
+  new vm.Script(wbExpr, { filename: 'nocturne-flux-workbench.js' });
+
+  const vaExpr = builder.buildVisualAccentsExpression(USER_DEFAULT_CONFIG);
+  assert.ok(vaExpr.length > 3_000);
+  new vm.Script(vaExpr, { filename: 'nocturne-flux-visual-accents.js' });
+  assert.equal(
+    builder.buildVisualAccentsExpression({ userBubbleStyle: 'classic', permissionIconTone: 'off' }),
+    ''
+  );
+  console.log(
+    `         Workbench: ${(Buffer.byteLength(wbExpr, 'utf8') / 1024).toFixed(1)} KB | Visual Accents: ${(Buffer.byteLength(vaExpr, 'utf8') / 1024).toFixed(1)} KB`
+  );
+});
+
+test('8. 热刷新表达式与完整一键卸载表达式通过 V8 语法解析', () => {
+  new vm.Script(builder.buildConfigRefreshExpression(USER_DEFAULT_CONFIG), { filename: 'refresh.js' });
+  new vm.Script(builder.REMOVE_ALL_EXPRESSION, { filename: 'remove-all.js' });
+  for (const [k, expr] of Object.entries(builder.TEARDOWNS)) {
+    new vm.Script(expr, { filename: `teardown-${k}.js` });
+  }
+});
+
+test('9. 极简设置面板模块可正常加载且覆盖所有核心开关', () => {
+  const panelMod = require(path.join(ROOT, 'src', 'runtime', 'flux-settings-panel.js'));
+  assert.equal(typeof panelMod.mount, 'function');
+  const allKeys = panelMod.CONTROLS.flatMap((g) => g.items.map((it) => it.key));
+  for (const requiredKey of [
+    'accentTone',
+    'cornerStyle',
+    'codeFont',
+    'codeLigatures',
+    'ambientIntensity',
+    'motionLevel',
+    'targetFps',
+    'homeRipple',
+    'homeGlow',
+    'convRipple',
+    'darkAuraStyle',
+    'darkAura',
+    'smoothCaret',
+    'scrollBottomMotion',
+    'logoInk',
+    'userBubbleStyle',
+    'permissionIconTone',
+    'workbenchEnhancer',
+    'periodicModelPicker',
+    'effortSliderModule',
+    'effortMemory',
+  ]) {
+    assert.ok(allKeys.includes(requiredKey), `Settings panel missing control: ${requiredKey}`);
+  }
+});
+
+test('10. CLI 入口 inject.js / remove.js / tools/install.cjs 均无语法错误', () => {
+  for (const rel of ['inject.js', 'remove.js', 'tools/install.cjs']) {
+    const src = fs.readFileSync(path.join(ROOT, rel), 'utf8').replace(/^#!.*\n/, '');
+    new vm.Script(src, { filename: rel });
+  }
+});
+
+console.log(`\nSummary: ${passed}/10 tests passed.`);
