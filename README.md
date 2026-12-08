@@ -4,7 +4,7 @@
 
 # Gemini Nocturne Flux · Usage Monitor + Optical UI Suite
 
-All-in-one local usage, speed, context, and quota monitor + curated **Obsidian Dark** optical UI, rim glow, damped-spring motion, cut-crystal effort slider, and built-in **3D periodic model picker** for Google Antigravity 2.0, Antigravity IDE, and Antigravity CLI — zero npm dependencies, single plugin toggle.
+All-in-one local usage, speed, context, and quota monitor + curated **Obsidian Dark** optical UI, rim glow, damped-spring motion, and cut-crystal effort slider for Google Antigravity 2.0, Antigravity IDE, and Antigravity CLI — zero npm dependencies, single plugin toggle.
 
 [![Version](https://img.shields.io/badge/version-v1.6.0-10b981?style=flat-square)](https://github.com/tiantutu798-bit/Gemini/releases/tag/v1.6.0)
 [![Stars](https://img.shields.io/github/stars/tiantutu798-bit/Gemini?style=flat-square&color=f59e0b)](https://github.com/tiantutu798-bit/Gemini/stargazers)
@@ -28,7 +28,7 @@ All-in-one local usage, speed, context, and quota monitor + curated **Obsidian D
 
 ---
 
-## 🌌 Bundled Addition: Nocturne Flux Optical UI & 3D Periodic Picker
+## 🌌 Bundled Addition: Nocturne Flux Optical UI Suite
 
 > [!IMPORTANT]
 > Licensed under **GNU GPL v3.0 only**. All existing `sidecars/panel/` code from [`tiantutu798-bit/Gemini`](https://github.com/tiantutu798-bit/Gemini) (derived from [`yuhuan-dev/antigravity-usage-monitor`](https://github.com/yuhuan-dev/antigravity-usage-monitor)) is preserved byte-for-byte with full Git history. The companion visual suite in [`sidecars/nocturne-flux/`](sidecars/nocturne-flux/README.md) is built upon **[Obsidian Prism](https://github.com/RMvdesi/obsidian-prism)** by [@RMvdesi](https://github.com/RMvdesi) (modified 2026-12-08); full attribution and upstream MIT notices are preserved in [`NOTICE`](NOTICE) and [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
@@ -37,7 +37,7 @@ All-in-one local usage, speed, context, and quota monitor + curated **Obsidian D
 - **Obsidian Dark Only + Smoked Obsidian Surfaces**: 5 accent tones, 3 corner presets, code fonts & ligatures, ambient glow intensity.
 - **Optical Motion & Micro-FX**: Near-field rim glow, home & conversation WebGL2 ripples + home glow, dual-style dark semantic aura (`prism` / `neon`, 3 intensities, FPS cap, 0fps idle sleep), `CSS.highlights` 5-stage ink streaming fade, damped-spring motion, smooth caret, animated icons, inertial scroll-to-bottom.
 - **Bubbles, Icons & Surface Polish**: `prism` / `aura` user message bubbles, `duotone` permission icons, model glyph crystal tinting, 24-variable anti-flash theme sync for plugin side panels, and dark console well styling.
-- **Built-in 3D Periodic Model Picker & Cut-Crystal Effort Slider**: Long-press the model selector for the full 3D keyboard picker (no external DLC required); starfield effort slider + refractive cut-crystal bar for Orchestrator.
+- **Cut-Crystal Effort Slider**: Starfield effort slider + refractive cut-crystal bar for Orchestrator (periodic table modal & mini keycap badges removed for a cleaner, lighter UI).
 
 ---
 

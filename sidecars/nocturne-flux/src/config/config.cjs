@@ -27,7 +27,6 @@ const VALID_ENUMS = Object.freeze({
   permissionIconTone: ['off', 'duotone'],
   effortSliderModule: ['on', 'auto', 'off'],
   effortMemory: ['on', 'off'],
-  periodicModelPicker: ['keyboard3d', 'off'],
   workbenchEnhancer: ['on', 'off'],
 });
 
@@ -65,7 +64,6 @@ const USER_DEFAULT_CONFIG = Object.freeze({
   permissionIconTone: 'duotone',
   effortSliderModule: 'on',
   effortMemory: 'on',
-  periodicModelPicker: 'keyboard3d',
   workbenchEnhancer: 'on',
 });
 
@@ -86,6 +84,7 @@ const LOCKED_PRUNED_DEFAULTS = Object.freeze({
   sidebarCompact: false,
   sidebarNavFold: 'off',
   mascot: 'off',
+  periodicModelPicker: 'off',
   telemetryModule: 'off',
   omniModule: 'off',
   inlineDiff: 'off',
@@ -123,10 +122,6 @@ function normalizeConfig(raw) {
     for (const [k, v] of Object.entries(raw)) {
       if (k === 'ripple' && (v === 'on' || v === 'off')) {
         out.homeRipple = v === 'on';
-        continue;
-      }
-      if (k === 'periodicModelPicker' && (v === 'on' || v === '3d')) {
-        out.periodicModelPicker = 'keyboard3d';
         continue;
       }
       if (validateConfigEntry(k, v)) {

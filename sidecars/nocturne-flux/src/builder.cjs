@@ -1,4 +1,4 @@
-// Nocturne Flux (墨曜流光) — 精简 5 通道编译器与 CDP 表达式生成器
+// Nocturne Flux (墨曜流光) — 精简 4 通道编译器与 CDP 表达式生成器
 // Derived from RMvdesi/obsidian-prism (GPL-3.0-only), created 2026-12-08.
 'use strict';
 
@@ -38,18 +38,6 @@ const EFFORT_SLIDER_FILES = Object.freeze([
   'vendor/effort-slider/model-sync-helper.js',
   'vendor/effort-slider/upstream-client.js',
   'vendor/effort-slider/slider-coexist.js',
-]);
-
-const PERIODIC_3D_FILES = Object.freeze([
-  'vendor/periodic-picker/pbr-grain-assets.js',
-  'vendor/periodic-picker/audio-fx.js',
-  'vendor/periodic-picker/model-catalog.js',
-  'vendor/periodic-picker/host-bridge.js',
-  'vendor/periodic-picker/orch-live-badge.js',
-  'vendor/periodic-picker/oled-cyber-screen.js',
-  'vendor/periodic-picker/keyboard-3d-gl.js',
-  'vendor/periodic-picker/bento-ui.js',
-  'vendor/periodic-picker/periodic-picker.js',
 ]);
 
 const WORKBENCH_FILES = Object.freeze([
@@ -362,75 +350,7 @@ function createFluxBuilder(rootDir) {
 })()`;
   }
 
-  // 3. 内置完整 3D 元素周期表模型选择器（直出，零外部 DLC 限制）
-  function buildPeriodic3dExpression(rawCfg) {
-    const cfg = normalizeConfig(rawCfg);
-    if (cfg.periodicModelPicker === 'off') return '';
-    const lang = cfg.language === 'en' ? 'en' : 'zh-CN';
-    const parts = [];
-
-    const i18nPath = path.join(rootDir, 'vendor', 'periodic-picker', 'periodic-i18n-9loc.js');
-    if (fs.existsSync(i18nPath)) {
-      delete require.cache[require.resolve(i18nPath)];
-      const i18nMod = require(i18nPath);
-      if (i18nMod && typeof i18nMod.sliceRuntimeScript === 'function') {
-        parts.push(i18nMod.sliceRuntimeScript(lang));
-      }
-    }
-
-    for (const rel of PERIODIC_3D_FILES) {
-      const src = readRel(rootDir, rel);
-      if (src === null) throw new Error(`Missing 3D periodic picker file: ${rel}`);
-      parts.push(minifyEmbeddedGlsl(stripUseStrict(src)));
-    }
-    const body = parts.join(';\n');
-    const codeHash = computeHash(`${lang}:${body}`);
-
-    return `(() => {
-  try {
-    ${CHANNEL_MAIN_FRAME_HOST_GUARD}
-    const W = window, D = document, G = globalThis;
-    const targetHash = ${serializeJsonForEval(codeHash)};
-    const targetMode = 'keyboard3d';
-    const mount = () => {
-      if (needDomMarkerOnReady && !hasDomMarker() && (isPlainHttpLocalhost || !/\\bantigravity\\b/i.test(String(D.title || '')))) {
-        return { ok: false, status: 'skipped-non-host' };
-      }
-      const ex = W.__agPrismPeriodicPicker;
-      if (ex && ex.__prismCodeHash === targetHash && ex.__prismPickerMode === targetMode) {
-        const st = typeof ex.getStatus === 'function' ? ex.getStatus() : null;
-        if (!st || (st.status !== 'off' && st.status !== 'destroyed')) {
-          return { ok: true, reused: true, mode: targetMode, codeHash: targetHash };
-        }
-      }
-      try { ex?.destroy?.(); } catch {}
-      ${body};
-      const factory = W.__agPrismPeriodicPickerFactory || G.__agPrismPeriodicPickerFactory;
-      if (!factory || typeof factory.mountPeriodicPicker !== 'function') {
-        return { ok: false, status: 'factory-missing' };
-      }
-      const inst = factory.mountPeriodicPicker({ root: W, doc: D, mode: targetMode });
-      if (inst && typeof inst === 'object') {
-        inst.__prismCodeHash = targetHash;
-        inst.__prismPickerMode = targetMode;
-        W.__agPrismPeriodicPicker = G.__agPrismPeriodicPicker = inst;
-      }
-      W.__prismPickerMode = G.__prismPickerMode = targetMode;
-      W.__agPeriodicFullLoaded = G.__agPeriodicFullLoaded = true;
-      return { ok: true, status: 'mounted', mode: targetMode, codeHash: targetHash };
-    };
-    if ((needDomMarkerOnReady || !D.documentElement) && typeof D.addEventListener === 'function') {
-      D.addEventListener('DOMContentLoaded', () => { try { mount(); } catch {} }, { once: true });
-      return { ok: true, status: 'deferred', mode: targetMode, codeHash: targetHash };
-    }
-    return mount();
-  } catch (err) {
-    return { ok: false, status: 'error', channel: 'periodic3d', error: String(err?.message || err).slice(0, 300) };
-  }
-})()`;
-  }
-
-  // 4. 工作台深色表面增强（扩展面板 24 变量防闪白 + 底部终端暗色切面 + 回到底部惯性滚落）
+  // 3. 工作台深色表面增强（扩展面板 24 变量防闪白 + 底部终端暗色切面 + 回到底部惯性滚落）
   function buildWorkbenchExpression(rawCfg) {
     const cfg = normalizeConfig(rawCfg);
     if (cfg.workbenchEnhancer === 'off') return '';
@@ -612,7 +532,6 @@ function createFluxBuilder(rootDir) {
     version,
     CORE_RUNTIME_FILES,
     EFFORT_SLIDER_FILES,
-    PERIODIC_3D_FILES,
     WORKBENCH_FILES,
     VISUAL_ACCENTS_FILES,
     compileCss,
@@ -620,7 +539,6 @@ function createFluxBuilder(rootDir) {
     buildCoreExpression,
     buildConfigRefreshExpression,
     buildEffortSliderExpression,
-    buildPeriodic3dExpression,
     buildWorkbenchExpression,
     buildVisualAccentsExpression,
     TEARDOWNS,

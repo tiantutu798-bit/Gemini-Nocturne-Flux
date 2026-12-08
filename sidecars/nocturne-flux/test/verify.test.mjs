@@ -58,22 +58,21 @@ test('2. style.css 已彻底剔除其他 3 套主题，仅保留深空黑曜 (Ob
   assert.equal(depth, 0, 'Unclosed brace in style.css');
 });
 
-test('3. 配置校验锁定深空黑曜、开启 3D 周期表，且屏蔽未保留模块', () => {
-  const cfg = normalizeConfig({ palette: 'warm', themeOverride: 'light', accentTone: 'iris', mascot: 'quad' });
+test('3. 配置校验锁定深空黑曜，且彻底禁用已移除的周期表与未保留模块', () => {
+  const cfg = normalizeConfig({ palette: 'warm', themeOverride: 'light', accentTone: 'iris', mascot: 'quad', periodicModelPicker: 'keyboard3d' });
   assert.equal(cfg.palette, 'obsidian');
   assert.equal(cfg.themeOverride, 'dark');
   assert.equal(cfg.accentTone, 'iris');
   assert.equal(cfg.convRipple, 'subtle');
   assert.equal(cfg.homeLayout, 'classic');
   assert.equal(cfg.composerRestyle, true);
-  assert.equal(cfg.periodicModelPicker, 'keyboard3d');
+  assert.equal(cfg.periodicModelPicker, 'off');
   assert.equal(cfg.mascot, 'off');
   assert.equal(cfg.telemetryModule, 'off');
   assert.equal(cfg.thoughtTranslate, 'off');
   assert.equal(validateConfigEntry('accentTone', 'cobalt'), true);
   assert.equal(validateConfigEntry('accentTone', 'invalid-color'), false);
-  assert.equal(validateConfigEntry('periodicModelPicker', 'keyboard3d'), true);
-  assert.equal(validateConfigEntry('periodicModelPicker', 'standard'), false);
+  assert.equal(validateConfigEntry('periodicModelPicker', 'keyboard3d'), false);
 });
 
 const builder = createFluxBuilder(ROOT);
@@ -85,13 +84,10 @@ test('4. Core 通道编译成功且通过 V8 语法解析 (vm.Script)', () => {
   console.log(`         Core bundle: ${(Buffer.byteLength(expr, 'utf8') / 1024).toFixed(1)} KB`);
 });
 
-test('5. 3D 元素周期表内置直出编译成功且无外部 DLC 限制', () => {
-  const expr = builder.buildPeriodic3dExpression(USER_DEFAULT_CONFIG);
-  assert.ok(expr.length > 100_000, '3D Periodic Picker bundle unexpectedly small');
-  assert.ok(expr.includes('keyboard3d'), '3D mode must be active');
-  new vm.Script(expr, { filename: 'nocturne-flux-periodic3d.js' });
-  assert.equal(builder.buildPeriodic3dExpression({ periodicModelPicker: 'off' }), '');
-  console.log(`         3D Periodic Picker bundle: ${(Buffer.byteLength(expr, 'utf8') / 1024).toFixed(1)} KB`);
+test('5. 周期表模块与迷你元素键帽已彻底移除，且保留清理兜底表达式', () => {
+  assert.equal(fs.existsSync(path.join(ROOT, 'vendor', 'periodic-picker')), false, 'vendor/periodic-picker must be removed');
+  assert.equal(typeof builder.buildPeriodic3dExpression, 'undefined');
+  new vm.Script(builder.TEARDOWNS.periodic3d, { filename: 'cleanup-legacy-periodic.js' });
 });
 
 test('6. 推理等级滑块 & 切工水晶编译通过 V8 语法解析', () => {
@@ -150,7 +146,6 @@ test('9. 极简设置面板模块可正常加载且覆盖所有核心开关', ()
     'userBubbleStyle',
     'permissionIconTone',
     'workbenchEnhancer',
-    'periodicModelPicker',
     'effortSliderModule',
     'effortMemory',
   ]) {

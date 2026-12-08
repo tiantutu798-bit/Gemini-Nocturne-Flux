@@ -92,15 +92,18 @@ function buildAllChannelPayloads(cfg) {
   return {
     core: builder.buildCoreExpression(cfg),
     effortSlider: builder.buildEffortSliderExpression(cfg),
-    periodic3d: builder.buildPeriodic3dExpression(cfg),
     workbench: builder.buildWorkbenchExpression(cfg),
     visualAccents: builder.buildVisualAccentsExpression(cfg),
   };
 }
 
 async function applyPayloadsToSession(session, payloads, persistOnNewDoc = false, scriptIds = null) {
-  const order = ['core', 'workbench', 'effortSlider', 'visualAccents', 'periodic3d'];
+  const order = ['core', 'workbench', 'effortSlider', 'visualAccents'];
   const results = {};
+  // 顺手清理可能残留在旧会话里的周期表节点与迷你元素键帽
+  if (builder.TEARDOWNS.periodic3d) {
+    await session.evaluate(builder.TEARDOWNS.periodic3d).catch(() => {});
+  }
 
   for (const key of order) {
     const expr = payloads[key];
@@ -180,7 +183,6 @@ async function injectOnce() {
       log(`已注入窗口 "${(page.title || page.url).slice(0, 48)}":`, {
         core: res.core?.status || res.core?.ok,
         effortSlider: res.effortSlider?.status || res.effortSlider?.reused || 'off',
-        periodic3d: res.periodic3d?.mode || res.periodic3d?.status || 'off',
         workbench: res.workbench?.status || res.workbench?.reused || 'off',
         visualAccents: res.visualAccents?.status || res.visualAccents?.reused || 'off',
       });
@@ -214,8 +216,8 @@ async function runWatcher() {
         await applyPayloadsToSession(entry.session, currentPayloads, true, entry.scriptIds).catch(() => {});
       } else {
         await entry.session.evaluate(refreshExpr).catch(() => {});
-        // 同步 4 条独立扩展通道的启停状态
-        for (const ch of ['workbench', 'effortSlider', 'visualAccents', 'periodic3d']) {
+        // 同步 3 条独立扩展通道的启停状态
+        for (const ch of ['workbench', 'effortSlider', 'visualAccents']) {
           const expr = currentPayloads[ch];
           if (expr) await entry.session.evaluate(expr).catch(() => {});
           else await entry.session.evaluate(builder.TEARDOWNS[ch]).catch(() => {});
@@ -233,7 +235,7 @@ async function runWatcher() {
       await session.send('Runtime.enable').catch(() => {});
       await session.send('Runtime.addBinding', { name: SETTING_BINDING }).catch(() => {});
 
-      const scriptIds = { core: null, workbench: null, effortSlider: null, visualAccents: null, periodic3d: null };
+      const scriptIds = { core: null, workbench: null, effortSlider: null, visualAccents: null };
       const entry = { session, scriptIds, title: page.title || page.url };
       entries.set(page.id, entry);
 
@@ -252,7 +254,7 @@ async function runWatcher() {
       });
 
       const res = await applyPayloadsToSession(session, currentPayloads, true, scriptIds);
-      log(`守护已挂载窗口 "${entry.title.slice(0, 48)}" -> core:${res.core?.status || res.core?.ok}, periodic3d:${res.periodic3d?.mode || 'off'}`);
+      log(`守护已挂载窗口 "${entry.title.slice(0, 48)}" -> core:${res.core?.status || res.core?.ok}`);
     } catch (err) {
       try { session?.close(); } catch {}
     }

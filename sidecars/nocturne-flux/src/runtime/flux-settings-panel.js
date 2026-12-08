@@ -207,18 +207,8 @@
       ],
     },
     {
-      group: '3D 元素周期表与推理水晶',
+      group: '推理滑块与切工水晶',
       items: [
-        {
-          key: 'periodicModelPicker',
-          title: '3D 元素周期表模型选择器',
-          desc: '长按底部模型按钮唤出内置 3D 键盘光效周期表，短按保留原生列表',
-          type: 'select',
-          options: [
-            ['keyboard3d', '开启 3D 键盘'],
-            ['off', '关闭'],
-          ],
-        },
         {
           key: 'effortSliderModule',
           title: '推理等级星空滑块 & 切工水晶',
@@ -331,8 +321,8 @@
     head.className = 'nf-head';
     head.innerHTML =
       '<div class="nf-title-wrap">' +
-      '<div class="nf-title"><span>Nocturne Flux · 墨曜流光</span><span class="nf-badge">Obsidian Dark · 3D</span></div>' +
-      '<div class="nf-sub">深空黑曜光学流光、微动效、推理切工水晶与 3D 元素周期表控制中心</div>' +
+      '<div class="nf-title"><span>Nocturne Flux · 墨曜流光</span><span class="nf-badge">Obsidian Dark</span></div>' +
+      '<div class="nf-sub">深空黑曜光学流光、微动效与推理切工水晶控制中心</div>' +
       '</div>' +
       '<div class="nf-chevron">▼</div>';
     head.addEventListener('click', () => {
