@@ -2807,7 +2807,7 @@ return { defineComponent };
 })();
 
 // --- src/core/formatters.js ---
-const { formatMetric, formatCachePct, getSpeedToneClass, getCacheToneClass, getStepCostToneClass, getTtftToneClass, formatTokens, formatTokensPrecise, formatCnyApprox, formatDateSpanBadge, formatUsd, speedReasonText, sampleSummary, formatCountdown, formatCompactDateTime, formatElapsedSec, stripVendorModelPrefix, normalizeOrchestratorIdDisplayMode, resolveModelDisplayInfo, mergeModelsByDisplayName, getAgentBadgeClass, formatAgentBadgeText, formatAgentLabel, formatLiveActivityLabel, formatLiveActivityDetail, resolveQuotaRemainingColor, resolveQuotaRemainingBarGradient } = (() => {
+const { formatMetric, formatCachePct, getSpeedToneClass, getCacheToneClass, getStepCostToneClass, getTtftToneClass, formatTokens, formatTokensPrecise, formatCnyApprox, formatDateSpanBadge, formatUsd, speedReasonText, sampleSummary, formatCountdown, resolveResetCountdownProgress, formatCompactDateTime, formatElapsedSec, stripVendorModelPrefix, normalizeOrchestratorIdDisplayMode, resolveModelDisplayInfo, mergeModelsByDisplayName, getAgentBadgeClass, formatAgentBadgeText, formatAgentLabel, formatLiveActivityLabel, formatLiveActivityDetail, resolveQuotaRemainingColor, resolveQuotaRemainingBarGradient } = (() => {
 /**
  * @fileoverview Pure formatting utilities for speed metrics, token counts,
  * USD estimates, countdown timers, and custom datetime displays.
@@ -2930,6 +2930,84 @@ function formatCountdown(isoTime, nowMs = Date.now()) {
   if (days > 0) return t('fmt.resetDaysHours', { d: days, h: hours });
   if (hours > 0) return t('fmt.resetHoursMins', { h: hours, m: minutes });
   return t('fmt.resetMins', { m: minutes });
+}
+
+/**
+ * 计算额度重置倒计时的分段可视化进度数据（用于 7 段周限额 / 5 段 5h 限额 Apple 风格细长分段进度条）。
+ *
+ * @param {string|null|undefined} isoTime
+ * @param {number} totalWindowMs
+ * @param {number} segments
+ * @param {number} [nowMs=Date.now()]
+ * @returns {{
+ *   valid: boolean,
+ *   remainingRatio: number,
+ *   segmentFills: number[],
+ *   tone: 'far'|'mid'|'soon'|'unknown',
+ *   shortLabel: string,
+ *   tooltip: string,
+ * }}
+ */
+function resolveResetCountdownProgress(isoTime, totalWindowMs, segments = 5, nowMs = Date.now()) {
+  const segCount = Math.max(1, Math.floor(Number(segments) || 5));
+  const emptyFills = new Array(segCount).fill(0);
+  const fullTooltip = formatCountdown(isoTime, nowMs);
+  if (!isoTime || !Number.isFinite(totalWindowMs) || totalWindowMs <= 0) {
+    return {
+      valid: false,
+      remainingRatio: 0,
+      segmentFills: emptyFills,
+      tone: 'unknown',
+      shortLabel: '--',
+      tooltip: fullTooltip,
+    };
+  }
+  const targetMs = Date.parse(isoTime);
+  if (!Number.isFinite(targetMs) || targetMs <= 0) {
+    return {
+      valid: false,
+      remainingRatio: 0,
+      segmentFills: emptyFills,
+      tone: 'unknown',
+      shortLabel: '--',
+      tooltip: fullTooltip,
+    };
+  }
+
+  const diffMs = Math.max(0, targetMs - nowMs);
+  const remainingRatio = Math.max(0, Math.min(1, diffMs / totalWindowMs));
+  const exactSegs = remainingRatio * segCount;
+  const segmentFills = [];
+  for (let i = 0; i < segCount; i += 1) {
+    const segFill = Math.max(0, Math.min(1, exactSegs - i));
+    segmentFills.push(+(segFill * 100).toFixed(1));
+  }
+
+  const tone = remainingRatio <= 0.25 ? 'soon' : remainingRatio <= 0.55 ? 'mid' : 'far';
+
+  let shortLabel;
+  if (diffMs <= 0) {
+    shortLabel = isEnglishLocale() ? 'Now' : '即将';
+  } else if (diffMs < 60_000) {
+    shortLabel = '<1m';
+  } else {
+    const totalMinutes = Math.floor(diffMs / 60000);
+    const days = Math.floor(totalMinutes / (60 * 24));
+    const hours = Math.floor((totalMinutes % (60 * 24)) / 60);
+    const minutes = totalMinutes % 60;
+    if (days > 0) shortLabel = hours > 0 ? `${days}d${hours}h` : `${days}d`;
+    else if (hours > 0) shortLabel = minutes > 0 ? `${hours}h${minutes}m` : `${hours}h`;
+    else shortLabel = `${minutes}m`;
+  }
+
+  return {
+    valid: true,
+    remainingRatio,
+    segmentFills,
+    tone,
+    shortLabel,
+    tooltip: fullTooltip,
+  };
 }
 
 function formatCompactDateTime(ms) {
@@ -3476,7 +3554,7 @@ function resolveQuotaRemainingBarGradient(remainingPct) {
   const darkHex = rgbToHex(rgb.r * 0.86, rgb.g * 0.86, rgb.b * 0.86);
   return `linear-gradient(90deg, ${darkHex}, ${mainHex})`;
 }
-return { formatMetric, formatCachePct, getSpeedToneClass, getCacheToneClass, getStepCostToneClass, getTtftToneClass, formatTokens, formatTokensPrecise, formatCnyApprox, formatDateSpanBadge, formatUsd, speedReasonText, sampleSummary, formatCountdown, formatCompactDateTime, formatElapsedSec, stripVendorModelPrefix, normalizeOrchestratorIdDisplayMode, resolveModelDisplayInfo, mergeModelsByDisplayName, getAgentBadgeClass, formatAgentBadgeText, formatAgentLabel, formatLiveActivityLabel, formatLiveActivityDetail, resolveQuotaRemainingColor, resolveQuotaRemainingBarGradient };
+return { formatMetric, formatCachePct, getSpeedToneClass, getCacheToneClass, getStepCostToneClass, getTtftToneClass, formatTokens, formatTokensPrecise, formatCnyApprox, formatDateSpanBadge, formatUsd, speedReasonText, sampleSummary, formatCountdown, resolveResetCountdownProgress, formatCompactDateTime, formatElapsedSec, stripVendorModelPrefix, normalizeOrchestratorIdDisplayMode, resolveModelDisplayInfo, mergeModelsByDisplayName, getAgentBadgeClass, formatAgentBadgeText, formatAgentLabel, formatLiveActivityLabel, formatLiveActivityDetail, resolveQuotaRemainingColor, resolveQuotaRemainingBarGradient };
 })();
 
 // --- src/core/httpClient.js ---
@@ -9596,7 +9674,7 @@ function resolveSpecificQuotaSlotSummary(quotas, slotKey) {
   return {
     roundedPct: rounded,
     tagText,
-    pctText: `${rounded}%`,
+    pctText: `${rounded}`,
     shortText: tagText
       ? t(`capsule.quotaTag.${slotKey}`, { pct: rounded })
       : t('capsule.quotaLeft', { pct: rounded }),
@@ -9636,7 +9714,7 @@ function resolveCapsuleMetricPresentation(metricKey, slotCtx, ringCircumference)
         textClass: 'wm-slot-text wm-ctx-pct',
         showRing: true,
         dashOffset: ringCircumference,
-        text: '--%',
+        text: '--',
         toneClass: '',
         running: false,
         warn: false,
@@ -9653,7 +9731,7 @@ function resolveCapsuleMetricPresentation(metricKey, slotCtx, ringCircumference)
       textClass: 'wm-slot-text wm-ctx-pct',
       showRing: true,
       dashOffset: slotCtx.dashOffset,
-      text: `${Math.round(slotCtx.usedPct)}%`,
+      text: `${Math.round(slotCtx.usedPct)}`,
       toneClass,
       running: false,
       warn: isWarn,
@@ -9823,7 +9901,7 @@ function resolveCapsuleMetricPresentation(metricKey, slotCtx, ringCircumference)
       showRing: true,
       dashOffset,
       ringColor: quotaSum ? resolveQuotaRemainingColor(pctNum) : '',
-      text: quotaSum ? quotaSum.pctText : '--%',
+      text: quotaSum ? quotaSum.pctText : '--',
       toneClass,
       running: false,
       warn: isWarn,
@@ -10673,6 +10751,54 @@ const { buildQuotaPoolItems, createPoolQuotaRow, formatQuotaSummaryFooter, syncP
  */
 
 
+const WINDOW_MS_5H = 5 * 60 * 60 * 1000;
+const WINDOW_MS_WEEKLY = 7 * 24 * 60 * 60 * 1000;
+
+function createResetMeter(segmentCount) {
+  const segFills = [];
+  const segNodes = [];
+  for (let i = 0; i < segmentCount; i += 1) {
+    const fillEl = h('span', { className: 'quota-reset-seg-fill' });
+    const segEl = h('span', { className: 'quota-reset-seg' }, [fillEl]);
+    segFills.push(fillEl);
+    segNodes.push(segEl);
+  }
+  const trackEl = h(
+    'span',
+    {
+      className: `quota-reset-track quota-reset-track--${segmentCount}`,
+      'data-segments': String(segmentCount),
+      'data-tone': 'unknown',
+    },
+    segNodes
+  );
+  const labelEl = h('span', { className: 'quota-reset-label text-mono', text: '--' });
+  const el = h('span', { className: 'quota-reset-meter', 'data-tone': 'unknown' }, [
+    trackEl,
+    labelEl,
+  ]);
+  return { el, trackEl, labelEl, segFills };
+}
+
+function syncResetMeter(meter, resetIsoTime, totalWindowMs, segmentCount, visible) {
+  meter.el.hidden = !visible;
+  meter.el.style.display = visible ? 'inline-flex' : 'none';
+  if (!visible) return;
+  const prog = resolveResetCountdownProgress(resetIsoTime, totalWindowMs, segmentCount);
+  patchAttr(meter.el, 'data-tone', prog.tone);
+  patchAttr(meter.trackEl, 'data-tone', prog.tone);
+  patchAttr(meter.el, 'title', prog.tooltip);
+  patchText(meter.labelEl, prog.shortLabel);
+  for (let i = 0; i < meter.segFills.length; i += 1) {
+    patchStyleVar(meter.segFills[i], '--seg-w', `${prog.segmentFills[i] ?? 0}%`);
+  }
+}
+
+function formatRemainingOnlyText(remVal) {
+  const fixed = Number(remVal || 0).toFixed(1);
+  return isEnglishLocale() ? `${fixed}% left` : `剩余 ${fixed}%`;
+}
+
 const QUOTA_POOL_DISPLAY_ORDER = {
   Gemini: 0,
   'Claude & GPT': 1,
@@ -10745,20 +10871,24 @@ function createPoolQuotaRow() {
   const title5h = h('span', { className: 'quota-win-title', text: '5h' });
   const usage5h = h('span', { className: 'quota-win-usage', hidden: true, text: '' });
   const left5h = h('span', { className: 'quota-win-left' }, [title5h, usage5h]);
+  const reset5h = createResetMeter(5);
   const meta5h = h('span', { className: 'panel-meta quota-win-meta text-mono', text: '--' });
+  const right5h = h('span', { className: 'quota-win-right' }, [reset5h.el, meta5h]);
   const fill5h = h('div', { className: 'progress-fill' });
   const row5h = h('div', { style: 'display: flex; flex-direction: column; gap: 4px;' }, [
-    h('div', { className: 'panel-header quota-win-head' }, [left5h, meta5h]),
+    h('div', { className: 'panel-header quota-win-head' }, [left5h, right5h]),
     h('div', { className: 'progress-track' }, [fill5h]),
   ]);
 
   const titleWk = h('span', { className: 'quota-win-title', text: t('quota.weeklyShort') });
   const usageWk = h('span', { className: 'quota-win-usage', hidden: true, text: '' });
   const leftWk = h('span', { className: 'quota-win-left' }, [titleWk, usageWk]);
+  const resetWk = createResetMeter(7);
   const metaWk = h('span', { className: 'panel-meta quota-win-meta text-mono', text: '--' });
+  const rightWk = h('span', { className: 'quota-win-right' }, [resetWk.el, metaWk]);
   const fillWk = h('div', { className: 'progress-fill' });
   const rowWk = h('div', { style: 'display: flex; flex-direction: column; gap: 4px;' }, [
-    h('div', { className: 'panel-header quota-win-head' }, [leftWk, metaWk]),
+    h('div', { className: 'panel-header quota-win-head' }, [leftWk, rightWk]),
     h('div', { className: 'progress-track' }, [fillWk]),
   ]);
 
@@ -10774,12 +10904,14 @@ function createPoolQuotaRow() {
       left5h,
       title5h,
       usage5h,
+      reset5h,
       meta5h,
       fill5h,
       rowWk,
       leftWk,
       titleWk,
       usageWk,
+      resetWk,
       metaWk,
       fillWk,
     },
@@ -10870,15 +11002,18 @@ function syncPoolQuotaRow(refs, item, idx, rowEl) {
     patchText(refs.usage5h, '');
     patchAttr(refs.left5h, 'title', null);
   }
-  patchText(
+  syncResetMeter(refs.reset5h, poolData?.resetTime, WINDOW_MS_5H, 5, has5h);
+  patchText(refs.meta5h, has5h ? formatRemainingOnlyText(rem5hVal) : fallbackMetaText);
+  patchAttr(
     refs.meta5h,
+    'title',
     has5h
       ? t('quota.usedAndLeft', {
           reset: formatCountdown(poolData.resetTime),
           used: used5hVal.toFixed(1),
           rem: rem5hVal.toFixed(1),
         })
-      : fallbackMetaText
+      : null
   );
   const rem5hClamped = has5h ? Math.max(0, Math.min(100, rem5hVal)) : 0;
   patchStyleVar(refs.fill5h, '--fill-w', has5h ? `${rem5hClamped}%` : '0%');
@@ -10923,15 +11058,18 @@ function syncPoolQuotaRow(refs, item, idx, rowEl) {
     patchText(refs.usageWk, '');
     patchAttr(refs.leftWk, 'title', null);
   }
-  patchText(
+  syncResetMeter(refs.resetWk, wkResetRaw, WINDOW_MS_WEEKLY, 7, hasWk);
+  patchText(refs.metaWk, hasWk ? formatRemainingOnlyText(remWkVal) : fallbackMetaText);
+  patchAttr(
     refs.metaWk,
+    'title',
     hasWk
       ? t('quota.usedAndLeft', {
           reset: formatCountdown(wkResetRaw),
           used: usedWkVal.toFixed(1),
           rem: remWkVal.toFixed(1),
         })
-      : fallbackMetaText
+      : null
   );
   const remWkClamped = hasWk ? Math.max(0, Math.min(100, remWkVal)) : 0;
   patchStyleVar(refs.fillWk, '--fill-w', hasWk ? `${remWkClamped}%` : '0%');
@@ -12388,7 +12526,7 @@ function createCapsuleSlotNode(slotIndex, initialMetric) {
     text: isNone
       ? ''
       : isCtx
-        ? '--%'
+        ? '--'
         : initialMetric === 'tps'
           ? '-- t/s'
           : initialMetric === 'ttft'

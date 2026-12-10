@@ -113,7 +113,7 @@
   padding: 0 8px;
   margin: 0;
   background: transparent;
-  color: var(--text-secondary);
+  color: #ffffff;
   border: none;
   outline: none;
   box-shadow: none;
@@ -173,13 +173,14 @@
   min-width: 46px;
   line-height: 18px;
   text-align: left;
+  color: #ffffff;
   white-space: nowrap;
   flex-shrink: 0;
 }
 
 .wm-multi-btn.is-running .wm-multi-label,
 .wm-multi-btn.is-waiting .wm-multi-label {
-  color: var(--text-primary);
+  color: #ffffff;
   font-weight: 500;
 }
 
@@ -192,7 +193,7 @@
   padding: 0 9px;
   margin: 0;
   background: transparent;
-  color: var(--text-secondary);
+  color: #ffffff;
   border: none;
   outline: none;
   box-shadow: none;
@@ -360,8 +361,8 @@
   display: inline-block;
   font-size: 11px;
   line-height: 18px;
-  font-weight: 450;
-  color: var(--text-secondary);
+  font-weight: 500;
+  color: #ffffff;
   white-space: nowrap;
   flex-shrink: 0;
   margin-right: 1px;

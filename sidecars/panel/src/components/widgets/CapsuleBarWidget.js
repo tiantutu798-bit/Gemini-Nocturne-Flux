@@ -138,7 +138,7 @@ export function createCapsuleSlotNode(slotIndex, initialMetric) {
     text: isNone
       ? ''
       : isCtx
-        ? '--%'
+        ? '--'
         : initialMetric === 'tps'
           ? '-- t/s'
           : initialMetric === 'ttft'

@@ -134,6 +134,84 @@ export function formatCountdown(isoTime, nowMs = Date.now()) {
   return t('fmt.resetMins', { m: minutes });
 }
 
+/**
+ * 计算额度重置倒计时的分段可视化进度数据（用于 7 段周限额 / 5 段 5h 限额 Apple 风格细长分段进度条）。
+ *
+ * @param {string|null|undefined} isoTime
+ * @param {number} totalWindowMs
+ * @param {number} segments
+ * @param {number} [nowMs=Date.now()]
+ * @returns {{
+ *   valid: boolean,
+ *   remainingRatio: number,
+ *   segmentFills: number[],
+ *   tone: 'far'|'mid'|'soon'|'unknown',
+ *   shortLabel: string,
+ *   tooltip: string,
+ * }}
+ */
+export function resolveResetCountdownProgress(isoTime, totalWindowMs, segments = 5, nowMs = Date.now()) {
+  const segCount = Math.max(1, Math.floor(Number(segments) || 5));
+  const emptyFills = new Array(segCount).fill(0);
+  const fullTooltip = formatCountdown(isoTime, nowMs);
+  if (!isoTime || !Number.isFinite(totalWindowMs) || totalWindowMs <= 0) {
+    return {
+      valid: false,
+      remainingRatio: 0,
+      segmentFills: emptyFills,
+      tone: 'unknown',
+      shortLabel: '--',
+      tooltip: fullTooltip,
+    };
+  }
+  const targetMs = Date.parse(isoTime);
+  if (!Number.isFinite(targetMs) || targetMs <= 0) {
+    return {
+      valid: false,
+      remainingRatio: 0,
+      segmentFills: emptyFills,
+      tone: 'unknown',
+      shortLabel: '--',
+      tooltip: fullTooltip,
+    };
+  }
+
+  const diffMs = Math.max(0, targetMs - nowMs);
+  const remainingRatio = Math.max(0, Math.min(1, diffMs / totalWindowMs));
+  const exactSegs = remainingRatio * segCount;
+  const segmentFills = [];
+  for (let i = 0; i < segCount; i += 1) {
+    const segFill = Math.max(0, Math.min(1, exactSegs - i));
+    segmentFills.push(+(segFill * 100).toFixed(1));
+  }
+
+  const tone = remainingRatio <= 0.25 ? 'soon' : remainingRatio <= 0.55 ? 'mid' : 'far';
+
+  let shortLabel;
+  if (diffMs <= 0) {
+    shortLabel = isEnglishLocale() ? 'Now' : '即将';
+  } else if (diffMs < 60_000) {
+    shortLabel = '<1m';
+  } else {
+    const totalMinutes = Math.floor(diffMs / 60000);
+    const days = Math.floor(totalMinutes / (60 * 24));
+    const hours = Math.floor((totalMinutes % (60 * 24)) / 60);
+    const minutes = totalMinutes % 60;
+    if (days > 0) shortLabel = hours > 0 ? `${days}d${hours}h` : `${days}d`;
+    else if (hours > 0) shortLabel = minutes > 0 ? `${hours}h${minutes}m` : `${hours}h`;
+    else shortLabel = `${minutes}m`;
+  }
+
+  return {
+    valid: true,
+    remainingRatio,
+    segmentFills,
+    tone,
+    shortLabel,
+    tooltip: fullTooltip,
+  };
+}
+
 export function formatCompactDateTime(ms) {
   if (!ms || !Number.isFinite(ms)) return t('fmt.selectTime');
   const d = new Date(ms);

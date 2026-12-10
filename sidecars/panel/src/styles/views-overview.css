@@ -88,6 +88,101 @@
   min-width: 0;
 }
 
+.quota-win-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+}
+
+.quota-reset-meter {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  cursor: default;
+}
+
+/* Apple 风格细长分段重置进度条（5 段 = 5h，7 段 = 7 天） */
+.quota-reset-track {
+  display: inline-flex;
+  align-items: stretch;
+  gap: 2.5px;
+  height: 6px;
+  width: 72px;
+  flex-shrink: 0;
+}
+
+.quota-reset-track--7 {
+  width: 84px;
+}
+
+.quota-reset-track--5 {
+  width: 66px;
+}
+
+.quota-reset-seg {
+  position: relative;
+  flex: 1 1 0;
+  height: 100%;
+  border-radius: 1.5px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 0.5px 1px rgba(0, 0, 0, 0.42);
+}
+
+.quota-reset-seg:first-child {
+  border-top-left-radius: 999px;
+  border-bottom-left-radius: 999px;
+}
+
+.quota-reset-seg:last-child {
+  border-top-right-radius: 999px;
+  border-bottom-right-radius: 999px;
+}
+
+.quota-reset-seg-fill {
+  display: block;
+  height: 100%;
+  width: var(--seg-w, 0%);
+  border-radius: inherit;
+  background: linear-gradient(90deg, #647d99 0%, #98b5d4 72%, #c7ddf5 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  transition: width 260ms cubic-bezier(0.22, 1, 0.36, 1), background 220ms ease;
+}
+
+.quota-reset-track[data-tone="mid"] .quota-reset-seg-fill {
+  background: linear-gradient(90deg, #3b82c4 0%, #60b4ea 72%, #a6ddfc 100%);
+}
+
+.quota-reset-track[data-tone="soon"] .quota-reset-seg-fill {
+  background: linear-gradient(90deg, #1f9d6c 0%, #34d399 72%, #8ef0be 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.36), 0 0 6px rgba(52, 211, 153, 0.42);
+}
+
+.quota-reset-label {
+  font-size: var(--fs-sm);
+  line-height: 1;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.quota-reset-meter[data-tone="soon"] .quota-reset-label {
+  color: #6ee7b7;
+}
+
+:root[data-theme="light"] .quota-reset-seg,
+:host([data-theme="light"]) .quota-reset-seg {
+  background: rgba(15, 23, 42, 0.12);
+  box-shadow: inset 0 0.5px 1px rgba(15, 23, 42, 0.16);
+}
+
+:root[data-theme="light"] .quota-reset-meter[data-tone="soon"] .quota-reset-label,
+:host([data-theme="light"]) .quota-reset-meter[data-tone="soon"] .quota-reset-label {
+  color: #059669;
+}
+
 .quota-win-meta {
   font-size: var(--fs-md);
   flex-shrink: 0;

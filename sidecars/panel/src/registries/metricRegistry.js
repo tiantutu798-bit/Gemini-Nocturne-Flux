@@ -133,7 +133,7 @@ export function resolveSpecificQuotaSlotSummary(quotas, slotKey) {
   return {
     roundedPct: rounded,
     tagText,
-    pctText: `${rounded}%`,
+    pctText: `${rounded}`,
     shortText: tagText
       ? t(`capsule.quotaTag.${slotKey}`, { pct: rounded })
       : t('capsule.quotaLeft', { pct: rounded }),
@@ -173,7 +173,7 @@ export function resolveCapsuleMetricPresentation(metricKey, slotCtx, ringCircumf
         textClass: 'wm-slot-text wm-ctx-pct',
         showRing: true,
         dashOffset: ringCircumference,
-        text: '--%',
+        text: '--',
         toneClass: '',
         running: false,
         warn: false,
@@ -190,7 +190,7 @@ export function resolveCapsuleMetricPresentation(metricKey, slotCtx, ringCircumf
       textClass: 'wm-slot-text wm-ctx-pct',
       showRing: true,
       dashOffset: slotCtx.dashOffset,
-      text: `${Math.round(slotCtx.usedPct)}%`,
+      text: `${Math.round(slotCtx.usedPct)}`,
       toneClass,
       running: false,
       warn: isWarn,
@@ -360,7 +360,7 @@ export function resolveCapsuleMetricPresentation(metricKey, slotCtx, ringCircumf
       showRing: true,
       dashOffset,
       ringColor: quotaSum ? resolveQuotaRemainingColor(pctNum) : '',
-      text: quotaSum ? quotaSum.pctText : '--%',
+      text: quotaSum ? quotaSum.pctText : '--',
       toneClass,
       running: false,
       warn: isWarn,

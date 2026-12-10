@@ -18,9 +18,58 @@ import {
   formatTokens,
   formatUsd,
   resolveQuotaRemainingBarGradient,
+  resolveResetCountdownProgress,
 } from '../../core/formatters.js';
 import { createSvgIcon } from '../../icons/SvgIcon.js';
-import { getEffectiveLocale, t } from '../../i18n/index.js';
+import { getEffectiveLocale, isEnglishLocale, t } from '../../i18n/index.js';
+
+const WINDOW_MS_5H = 5 * 60 * 60 * 1000;
+const WINDOW_MS_WEEKLY = 7 * 24 * 60 * 60 * 1000;
+
+function createResetMeter(segmentCount) {
+  const segFills = [];
+  const segNodes = [];
+  for (let i = 0; i < segmentCount; i += 1) {
+    const fillEl = h('span', { className: 'quota-reset-seg-fill' });
+    const segEl = h('span', { className: 'quota-reset-seg' }, [fillEl]);
+    segFills.push(fillEl);
+    segNodes.push(segEl);
+  }
+  const trackEl = h(
+    'span',
+    {
+      className: `quota-reset-track quota-reset-track--${segmentCount}`,
+      'data-segments': String(segmentCount),
+      'data-tone': 'unknown',
+    },
+    segNodes
+  );
+  const labelEl = h('span', { className: 'quota-reset-label text-mono', text: '--' });
+  const el = h('span', { className: 'quota-reset-meter', 'data-tone': 'unknown' }, [
+    trackEl,
+    labelEl,
+  ]);
+  return { el, trackEl, labelEl, segFills };
+}
+
+function syncResetMeter(meter, resetIsoTime, totalWindowMs, segmentCount, visible) {
+  meter.el.hidden = !visible;
+  meter.el.style.display = visible ? 'inline-flex' : 'none';
+  if (!visible) return;
+  const prog = resolveResetCountdownProgress(resetIsoTime, totalWindowMs, segmentCount);
+  patchAttr(meter.el, 'data-tone', prog.tone);
+  patchAttr(meter.trackEl, 'data-tone', prog.tone);
+  patchAttr(meter.el, 'title', prog.tooltip);
+  patchText(meter.labelEl, prog.shortLabel);
+  for (let i = 0; i < meter.segFills.length; i += 1) {
+    patchStyleVar(meter.segFills[i], '--seg-w', `${prog.segmentFills[i] ?? 0}%`);
+  }
+}
+
+function formatRemainingOnlyText(remVal) {
+  const fixed = Number(remVal || 0).toFixed(1);
+  return isEnglishLocale() ? `${fixed}% left` : `剩余 ${fixed}%`;
+}
 
 const QUOTA_POOL_DISPLAY_ORDER = {
   Gemini: 0,
@@ -94,20 +143,24 @@ export function createPoolQuotaRow() {
   const title5h = h('span', { className: 'quota-win-title', text: '5h' });
   const usage5h = h('span', { className: 'quota-win-usage', hidden: true, text: '' });
   const left5h = h('span', { className: 'quota-win-left' }, [title5h, usage5h]);
+  const reset5h = createResetMeter(5);
   const meta5h = h('span', { className: 'panel-meta quota-win-meta text-mono', text: '--' });
+  const right5h = h('span', { className: 'quota-win-right' }, [reset5h.el, meta5h]);
   const fill5h = h('div', { className: 'progress-fill' });
   const row5h = h('div', { style: 'display: flex; flex-direction: column; gap: 4px;' }, [
-    h('div', { className: 'panel-header quota-win-head' }, [left5h, meta5h]),
+    h('div', { className: 'panel-header quota-win-head' }, [left5h, right5h]),
     h('div', { className: 'progress-track' }, [fill5h]),
   ]);
 
   const titleWk = h('span', { className: 'quota-win-title', text: t('quota.weeklyShort') });
   const usageWk = h('span', { className: 'quota-win-usage', hidden: true, text: '' });
   const leftWk = h('span', { className: 'quota-win-left' }, [titleWk, usageWk]);
+  const resetWk = createResetMeter(7);
   const metaWk = h('span', { className: 'panel-meta quota-win-meta text-mono', text: '--' });
+  const rightWk = h('span', { className: 'quota-win-right' }, [resetWk.el, metaWk]);
   const fillWk = h('div', { className: 'progress-fill' });
   const rowWk = h('div', { style: 'display: flex; flex-direction: column; gap: 4px;' }, [
-    h('div', { className: 'panel-header quota-win-head' }, [leftWk, metaWk]),
+    h('div', { className: 'panel-header quota-win-head' }, [leftWk, rightWk]),
     h('div', { className: 'progress-track' }, [fillWk]),
   ]);
 
@@ -123,12 +176,14 @@ export function createPoolQuotaRow() {
       left5h,
       title5h,
       usage5h,
+      reset5h,
       meta5h,
       fill5h,
       rowWk,
       leftWk,
       titleWk,
       usageWk,
+      resetWk,
       metaWk,
       fillWk,
     },
@@ -219,15 +274,18 @@ export function syncPoolQuotaRow(refs, item, idx, rowEl) {
     patchText(refs.usage5h, '');
     patchAttr(refs.left5h, 'title', null);
   }
-  patchText(
+  syncResetMeter(refs.reset5h, poolData?.resetTime, WINDOW_MS_5H, 5, has5h);
+  patchText(refs.meta5h, has5h ? formatRemainingOnlyText(rem5hVal) : fallbackMetaText);
+  patchAttr(
     refs.meta5h,
+    'title',
     has5h
       ? t('quota.usedAndLeft', {
           reset: formatCountdown(poolData.resetTime),
           used: used5hVal.toFixed(1),
           rem: rem5hVal.toFixed(1),
         })
-      : fallbackMetaText
+      : null
   );
   const rem5hClamped = has5h ? Math.max(0, Math.min(100, rem5hVal)) : 0;
   patchStyleVar(refs.fill5h, '--fill-w', has5h ? `${rem5hClamped}%` : '0%');
@@ -272,15 +330,18 @@ export function syncPoolQuotaRow(refs, item, idx, rowEl) {
     patchText(refs.usageWk, '');
     patchAttr(refs.leftWk, 'title', null);
   }
-  patchText(
+  syncResetMeter(refs.resetWk, wkResetRaw, WINDOW_MS_WEEKLY, 7, hasWk);
+  patchText(refs.metaWk, hasWk ? formatRemainingOnlyText(remWkVal) : fallbackMetaText);
+  patchAttr(
     refs.metaWk,
+    'title',
     hasWk
       ? t('quota.usedAndLeft', {
           reset: formatCountdown(wkResetRaw),
           used: usedWkVal.toFixed(1),
           rem: remWkVal.toFixed(1),
         })
-      : fallbackMetaText
+      : null
   );
   const remWkClamped = hasWk ? Math.max(0, Math.min(100, remWkVal)) : 0;
   patchStyleVar(refs.fillWk, '--fill-w', hasWk ? `${remWkClamped}%` : '0%');

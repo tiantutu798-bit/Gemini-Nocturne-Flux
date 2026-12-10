@@ -1223,7 +1223,7 @@ test('Compiled app.js mounts dual Shadow DOM hosts, tracks /c/<uuid> routes, pro
     assert.equal(speedSegEl.querySelector('.svg-icon'), null);
     assert.ok(speedSegEl.children[0].textContent.includes('92.4 t/s'));
     assert.equal(defaultCapSlots[1].children[0].textContent, '0.85s');
-    assert.equal(ctxPctEl.textContent, '50%');
+    assert.equal(ctxPctEl.textContent, '50');
 
     // Verify hovering left multi-session button opens .wm-multi-panel with live tasks, subagents, and recent sessions
     const multiPanelEl = portalHost.shadowRoot.querySelector('.wm-multi-panel');
@@ -1528,7 +1528,7 @@ test('Compiled app.js mounts dual Shadow DOM hosts, tracks /c/<uuid> routes, pro
     assert.equal(previewCapsuleSlots[0].children[0].textContent, '68.4 t/s', 'Preview slot 0 renders simulated speed');
     assert.equal(previewCapsuleSlots[0].classList.contains('tone-good'), true, 'Preview capsule 68.4 t/s shares tone-good green with cards');
     assert.equal(previewCapsuleSlots[1].children[0].textContent, '1.1s', 'Preview slot 1 renders simulated TTFT');
-    assert.equal(previewCapsuleSlots[2].querySelector('.wm-ctx-pct').textContent, '56%', 'Preview slot 2 renders simulated context %');
+    assert.equal(previewCapsuleSlots[2].querySelector('.wm-ctx-pct').textContent, '56', 'Preview slot 2 renders simulated context');
     const mountSelectEl = sec0.querySelectorAll('.custom-select')[0];
 
     // Toggle windowMountSelect: dual -> composer -> sidebar -> dual (updating both live host & preview bar)
@@ -1622,14 +1622,14 @@ test('Compiled app.js mounts dual Shadow DOM hosts, tracks /c/<uuid> routes, pro
     assert.equal(capSlots[0].getAttribute('data-metric'), 'gemini_5h');
     assert.equal(capSlots[0].querySelector('.wm-slot-tag').textContent, 'G5h');
     assert.ok(capSlots[0].querySelector('.wm-ring-svg'), 'Tagged quota slot mounts circular ring');
-    assert.equal(capSlots[0].querySelector('.wm-quota-pct').textContent, '44%');
+    assert.equal(capSlots[0].querySelector('.wm-quota-pct').textContent, '44');
     assert.ok(
       capSlots[0].querySelector('.wm-ring-fill').style.getPropertyValue('--ring-color'),
       'Quota ring receives synced Scheme B remaining gradient color'
     );
     assert.equal(previewCapsuleSlots[0].getAttribute('data-metric'), 'gemini_5h', 'Preview slot 0 mirrors gemini_5h');
     assert.equal(previewCapsuleSlots[0].querySelector('.wm-slot-tag').textContent, 'G5h', 'Preview slot 0 renders G5h tag');
-    assert.equal(previewCapsuleSlots[0].querySelector('.wm-quota-pct').textContent, '64%', 'Preview slot 0 renders simulated gemini_5h');
+    assert.equal(previewCapsuleSlots[0].querySelector('.wm-quota-pct').textContent, '64', 'Preview slot 0 renders simulated gemini_5h');
     assert.equal(capSlots[1].getAttribute('data-metric'), 'ttft');
     assert.equal(capSlots[1].children[0].textContent, '0.85s');
 
@@ -1648,7 +1648,7 @@ test('Compiled app.js mounts dual Shadow DOM hosts, tracks /c/<uuid> routes, pro
     assert.equal(capSlots[0].children.length, 1, 'Tag & ring detached cleanly when slot leaves quota');
     assert.equal(capSlots[0].children[0].textContent, '0.85s');
     assert.equal(capSlots[1].querySelector('.wm-slot-tag').textContent, 'G5h');
-    assert.equal(capSlots[1].querySelector('.wm-quota-pct').textContent, '44%');
+    assert.equal(capSlots[1].querySelector('.wm-quota-pct').textContent, '44');
 
     // Mouse drag-and-drop reorder: drag Row 0 ('ttft') down below Row 2 ('cost') -> ['gemini_5h', 'cost', 'ttft']
     const capSlotListEl = capSlotWrap.querySelector('.editable-slot-list');
@@ -1724,7 +1724,7 @@ test('Compiled app.js mounts dual Shadow DOM hosts, tracks /c/<uuid> routes, pro
     assert.equal(capSlots[1].getAttribute('data-metric'), 'ttft');
     assert.equal(capSlots[2].getAttribute('data-metric'), 'context');
     assert.equal(capSlots[2].children.length, 2, 'Ring SVG re-attached on Slot 2');
-    assert.equal(capSlots[2].querySelector('.wm-ctx-pct').textContent, '50%');
+    assert.equal(capSlots[2].querySelector('.wm-ctx-pct').textContent, '50');
 
     // Pane 1 (3rd-level tab 'hover'): Hover Popup Modules (0..4) + real hover UI preview
     const sec1 = accordionSections[1];
@@ -2611,7 +2611,7 @@ test('Compiled app.js mounts dual Shadow DOM hosts, tracks /c/<uuid> routes, pro
     await new Promise((r) => setTimeout(r, 20));
     assert.equal(
       defaultCapSlots[2].querySelector('.wm-ctx-pct').textContent,
-      '25%',
+      '25',
       'CDP relay delivered live telemetry without HTTP'
     );
     assert.equal(defaultCapSlots[0].children[0].textContent, '121 t/s');
@@ -5753,8 +5753,38 @@ test('Quota card ordering aligns with Official Usage, bars/rings use Scheme B re
     );
     assert.ok(row.refs.metaWk.textContent.includes('剩余 82.0%'));
     assert.equal(row.refs.metaWk.textContent.includes('已用'), false);
+    assert.equal(row.refs.resetWk.segFills.length, 7, 'Weekly reset progress bar renders 7 day segments');
+    assert.equal(row.refs.reset5h.segFills.length, 5, '5h reset progress bar renders 5 hour segments');
     assert.ok(row.refs.meta5h.textContent.includes('剩余 44.0%'));
     assert.equal(row.refs.meta5h.textContent.includes('已用'), false);
+
+    const { resolveResetCountdownProgress } = await import('../src/core/formatters.js');
+    const nowRef = Date.parse('2026-12-10T12:00:00Z');
+    const wkProg = resolveResetCountdownProgress(
+      new Date(nowRef + (3 * 24 + 2) * 3600 * 1000).toISOString(),
+      7 * 24 * 3600 * 1000,
+      7,
+      nowRef
+    );
+    assert.equal(wkProg.segmentFills.length, 7);
+    assert.equal(wkProg.segmentFills[0], 100);
+    assert.equal(wkProg.segmentFills[2], 100);
+    assert.ok(wkProg.segmentFills[3] > 5 && wkProg.segmentFills[3] < 12);
+    assert.equal(wkProg.segmentFills[4], 0);
+    assert.equal(wkProg.tone, 'mid');
+    assert.equal(wkProg.shortLabel, '3d2h');
+
+    const soon5h = resolveResetCountdownProgress(
+      new Date(nowRef + 45 * 60 * 1000).toISOString(),
+      5 * 3600 * 1000,
+      5,
+      nowRef
+    );
+    assert.equal(soon5h.segmentFills.length, 5);
+    assert.equal(soon5h.segmentFills[0], 75);
+    assert.equal(soon5h.segmentFills[1], 0);
+    assert.equal(soon5h.tone, 'soon');
+    assert.equal(soon5h.shortLabel, '45m');
 
     setI18nLanguage('en-US');
     syncPoolQuotaRow(row.refs, items[1], 1, row.el);
