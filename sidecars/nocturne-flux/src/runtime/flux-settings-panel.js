@@ -408,11 +408,17 @@
     if (!win || !doc) return null;
     ensureStyle(doc);
     let destroyed = false;
+    let timer = null;
 
     const tryInject = () => {
       if (destroyed) return;
-      const target = findAppearancePanel(doc);
+      const dialog = doc.querySelector?.('[role="dialog"]');
       const existing = doc.getElementById(PANEL_ID);
+      if (!dialog) {
+        if (existing) existing.remove();
+        return;
+      }
+      const target = findAppearancePanel(doc);
       if (!target) {
         if (existing) existing.remove();
         return;
@@ -422,11 +428,38 @@
       target.appendChild(buildPanel(win, doc));
     };
 
+    const scheduleInject = () => {
+      if (destroyed || timer) return;
+      timer = setTimeout(() => {
+        timer = null;
+        tryInject();
+      }, 120);
+    };
+
+    const SKIP_STREAM_SEL = '[data-testid="autoscroll-viewport"],[data-testid="conversation-view"],.toast-viewport';
     const obs = typeof MutationObserver === 'function'
-      ? new MutationObserver(() => tryInject())
+      ? new MutationObserver((recs) => {
+          if (destroyed) return;
+          if (Array.isArray(recs) && recs.length) {
+            const relevant = recs.some((r) => {
+              const t = r?.target;
+              const el = t && (t.nodeType === 1 ? t : t.parentElement);
+              if (!el || !el.closest) return true;
+              if (el.closest('[role="dialog"]')) return true;
+              return !el.closest(SKIP_STREAM_SEL);
+            });
+            if (!relevant) return;
+          }
+          scheduleInject();
+        })
       : null;
     if (obs && doc.documentElement) {
-      obs.observe(doc.documentElement, { childList: true, subtree: true });
+      obs.observe(doc.documentElement, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['hidden', 'style', 'data-state', 'aria-hidden'],
+      });
     }
     tryInject();
 
@@ -440,6 +473,10 @@
       },
       destroy() {
         destroyed = true;
+        if (timer) {
+          clearTimeout(timer);
+          timer = null;
+        }
         try { obs?.disconnect(); } catch {}
         try { doc.getElementById(PANEL_ID)?.remove(); } catch {}
         try { doc.getElementById(STYLE_ID)?.remove(); } catch {}

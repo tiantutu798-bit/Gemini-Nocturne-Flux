@@ -438,10 +438,13 @@ export function parseDevToolsPortFile(rawText) {
 
 const IDE_WORKBENCH_URL_RE =
   /^vscode-file:\/\/vscode-app\/.+\/workbench(?:\.esm|-jetski-agent)?\.html(?:[?#]|$)/i;
+const LOOPBACK_APP_URL_RE = /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\]):\d+(?:\/|$)/i;
+const EXCLUDED_LOOPBACK_APP_PATH_RE = /^\/(?:viewer|sandbox|stream|api|launchpad)(?:\/|\.html(?:$)|$)/i;
 
 /**
- * 判断 CDP `/json/list` 返回的目标是否为 Antigravity 2.0 或 Antigravity IDE 主窗口页面，
- * 严格排除 `vscode-webview://` 子视图、`sharedProcess.html`、DevTools 面板与非本机回环地址。
+ * 判断 CDP `/json/list` 返回的目标是否为 Antigravity 2.0（含 v2.40.0+ `http://` 与旧版 `https://` 回环页）
+ * 或 Antigravity IDE 主窗口页面，严格排除 `vscode-webview://` 子视图、IDE 扩展聊天子页、`sharedProcess.html`、
+ * 副服务路径、DevTools 面板与非本机回环地址。
  *
  * @param {object} target
  * @returns {boolean}
@@ -451,7 +454,15 @@ export function isAntigravityMainPageTarget(target) {
   if (target.type !== 'page') return false;
   const url = String(target.url || '').trim();
   const wsUrl = String(target.webSocketDebuggerUrl || '').trim();
-  const isLoopbackAppPage = /^https:\/\/(127\.0\.0\.1|localhost|\[::1\]):\d+(?:\/|$)/i.test(url);
+  let isLoopbackAppPage = false;
+  if (LOOPBACK_APP_URL_RE.test(url) && !/[?&]extension(?:View|Variant)=/i.test(url)) {
+    try {
+      const parsed = new URL(url);
+      isLoopbackAppPage = !EXCLUDED_LOOPBACK_APP_PATH_RE.test(parsed.pathname || '/');
+    } catch {
+      isLoopbackAppPage = false;
+    }
+  }
   const isIdeWorkbenchPage = IDE_WORKBENCH_URL_RE.test(url);
   if (!isLoopbackAppPage && !isIdeWorkbenchPage) {
     return false;
@@ -1097,6 +1108,15 @@ export function createWindowBridgeController(options) {
       { lsAddr: lsRuntimeEndpoint.addr, cdpPort }
     );
     for (const mainT of associated) {
+      // 动态放行经由 CDP `/json/list` 校验过的本机回环主窗口 Origin（兼容 Antigravity v2.40.0+ `http://127.0.0.1:<port>`）
+      try {
+        const mainOrigin = mainT?.url ? new URL(String(mainT.url)).origin : '';
+        if (mainOrigin && /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\]):\d+$/i.test(mainOrigin)) {
+          allowedDynamicOrigins.add(mainOrigin);
+        }
+      } catch {
+        // 忽略非标准 URL（如 vscode-file:// 已由静态白名单放行）
+      }
       if (Array.isArray(mainT.ideChatTargets)) {
         for (const ct of mainT.ideChatTargets) {
           if (ct.origin && /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\]):\d+$/i.test(ct.origin)) {

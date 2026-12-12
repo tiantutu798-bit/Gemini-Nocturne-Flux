@@ -248,6 +248,8 @@ async function runWatcher() {
         const next = applySettingPayload(params.payload);
         if (next) {
           currentCfg = next;
+          // 同步更新本地签名，防止紧随其后的磁盘轮询再次误判为外部编辑导致二次全量重载
+          updateCfgSigFromDisk();
           currentPayloads = buildAllChannelPayloads(currentCfg);
           syncAllEntries(true).catch(() => {});
         }
@@ -260,39 +262,55 @@ async function runWatcher() {
     }
   };
 
-  // 监听磁盘 config.json 外部手动编辑
+  // 监听磁盘 config.json 外部手动编辑（带重入锁与前置签名更新，杜绝慢同步触发循环热重载）
   let lastCfgSig = '';
-  const poll = async () => {
-    if (shuttingDown) return;
+  let pollInFlight = false;
+  const updateCfgSigFromDisk = () => {
     try {
       if (fs.existsSync(store.configFile)) {
         const st = fs.statSync(store.configFile);
-        const sig = `${st.mtimeMs}:${st.size}`;
-        if (lastCfgSig && sig !== lastCfgSig) {
-          log('检测到 config.json 变更，热同步至所有窗口...');
-          await syncAllEntries(true);
-        }
-        lastCfgSig = sig;
+        lastCfgSig = `${st.mtimeMs}:${st.size}`;
       }
     } catch {}
-
-    const port = readPort();
-    if (!port) return;
+  };
+  const poll = async () => {
+    if (shuttingDown || pollInFlight) return;
+    pollInFlight = true;
     try {
-      const pages = await listPages(port);
-      const aliveIds = new Set(pages.map((p) => p.id));
-      for (const [id, entry] of entries.entries()) {
-        if (!aliveIds.has(id) || entry.session.closed) {
-          try { entry.session.close(); } catch {}
-          entries.delete(id);
+      try {
+        if (fs.existsSync(store.configFile)) {
+          const st = fs.statSync(store.configFile);
+          const sig = `${st.mtimeMs}:${st.size}`;
+          if (lastCfgSig && sig !== lastCfgSig) {
+            lastCfgSig = sig;
+            log('检测到 config.json 变更，热同步至所有窗口...');
+            await syncAllEntries(true);
+          } else {
+            lastCfgSig = sig;
+          }
         }
-      }
-      for (const page of pages) {
-        if (!entries.has(page.id)) {
-          await attachPage(page);
+      } catch {}
+
+      const port = readPort();
+      if (!port) return;
+      try {
+        const pages = await listPages(port);
+        const aliveIds = new Set(pages.map((p) => p.id));
+        for (const [id, entry] of entries.entries()) {
+          if (!aliveIds.has(id) || entry.session.closed) {
+            try { entry.session.close(); } catch {}
+            entries.delete(id);
+          }
         }
-      }
-    } catch {}
+        for (const page of pages) {
+          if (!entries.has(page.id)) {
+            await attachPage(page);
+          }
+        }
+      } catch {}
+    } finally {
+      pollInFlight = false;
+    }
   };
 
   const cleanup = async (disposeWindows = false) => {

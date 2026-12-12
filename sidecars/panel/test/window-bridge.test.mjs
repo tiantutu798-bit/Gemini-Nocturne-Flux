@@ -179,11 +179,53 @@ test('DevToolsActivePort parsing, cross-platform discovery (2.0 + IDE), and stri
     }),
     false
   );
+  // Antigravity Desktop v2.40.0+ serves main chat window over loopback http://127.0.0.1:<port>/...
   assert.equal(
     isAntigravityMainPageTarget({
       type: 'page',
       url: 'http://127.0.0.1:51234/',
       webSocketDebuggerUrl: 'ws://127.0.0.1:9222/devtools/page/http1',
+    }),
+    true
+  );
+  assert.equal(
+    isAntigravityMainPageTarget({
+      type: 'page',
+      url: 'http://127.0.0.1:61182/c/11111111-2222-3333-4444-555555555555?project=demo',
+      webSocketDebuggerUrl: 'ws://127.0.0.1:19222/devtools/page/v240',
+    }),
+    true
+  );
+  // Still reject extension subviews, auxiliary service paths, and non-loopback hosts on http://
+  assert.equal(
+    isAntigravityMainPageTarget({
+      type: 'page',
+      url: 'http://127.0.0.1:51234/c/11111111-2222-3333-4444-555555555555?extensionView=true',
+      webSocketDebuggerUrl: 'ws://127.0.0.1:9222/devtools/page/ext-view',
+    }),
+    false
+  );
+  assert.equal(
+    isAntigravityMainPageTarget({
+      type: 'page',
+      url: 'http://127.0.0.1:51234/api/health',
+      webSocketDebuggerUrl: 'ws://127.0.0.1:9222/devtools/page/api-health',
+    }),
+    false
+  );
+  assert.equal(
+    isAntigravityMainPageTarget({
+      type: 'page',
+      url: 'http://127.0.0.1:51234/viewer/preview',
+      webSocketDebuggerUrl: 'ws://127.0.0.1:9222/devtools/page/viewer',
+    }),
+    false
+  );
+  assert.equal(
+    isAntigravityMainPageTarget({
+      type: 'page',
+      url: 'http://example.com:51234/',
+      webSocketDebuggerUrl: 'ws://127.0.0.1:9222/devtools/page/non-loopback',
     }),
     false
   );
@@ -6235,5 +6277,116 @@ test('TurnUsageCardWidget aggregates per-turn models/pools/quota deductions/cont
     assert.ok(newCycleTurn.quotaDeductions[1].dropPct <= 2.0);
   } finally {
     globalThis.document = prevDoc;
+  }
+});
+
+test('Antigravity Desktop v2.40.0 http:// loopback main window is discovered and dynamically allowed by bridge Origin check', async () => {
+  const cdpServer = http.createServer((req, res) => {
+    if (req.url === '/json/list') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(
+        JSON.stringify([
+          {
+            id: 'v240-main',
+            type: 'page',
+            title: 'Antigravity',
+            url: 'http://127.0.0.1:61182/c/11111111-2222-3333-4444-555555555555?project=demo',
+            webSocketDebuggerUrl: 'ws://127.0.0.1:19222/devtools/page/v240-main',
+          },
+          {
+            id: 'v240-ignored-api',
+            type: 'page',
+            title: 'API',
+            url: 'http://127.0.0.1:61182/api/health',
+            webSocketDebuggerUrl: 'ws://127.0.0.1:19222/devtools/page/v240-ignored-api',
+          },
+        ])
+      );
+      return;
+    }
+    res.writeHead(404);
+    res.end();
+  });
+
+  await new Promise((resolve) => cdpServer.listen(0, '127.0.0.1', resolve));
+  const cdpPort = cdpServer.address().port;
+
+  class MockCdpWebSocket {
+    constructor(url) {
+      this.url = url;
+      this.listeners = new Map();
+      queueMicrotask(() => {
+        this._emit('open', {});
+      });
+    }
+    addEventListener(type, fn) {
+      if (!this.listeners.has(type)) this.listeners.set(type, []);
+      this.listeners.get(type).push(fn);
+    }
+    _emit(type, ev) {
+      for (const fn of this.listeners.get(type) || []) fn(ev);
+    }
+    send(raw) {
+      const msg = JSON.parse(raw);
+      queueMicrotask(() => {
+        this._emit('message', {
+          data: JSON.stringify({
+            id: msg.id,
+            result: {
+              result: {
+                value: msg.params?.expression?.includes('rpcQueue')
+                  ? { alive: false, dockKind: '', visible: true, bundleVersion: '', bridgePort: 0, hasToken: false, transportMode: 'http', hostRouteCascadeId: '', routeCascadeId: '', rpcBatch: [] }
+                  : { alive: true, dockKind: 'flow', visible: true },
+              },
+            },
+          }),
+        });
+      });
+    }
+    close() {}
+  }
+
+  const controller = createWindowBridgeController({
+    handleApiRequest: async (pathname) => ({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ ok: true, pathname }),
+    }),
+    readAssetFn: async () => '',
+    getSettingsFn: () => ({ enableWindowOverlay: true, windowMountMode: 'dual' }),
+    getBundleVersionFn: () => 'v240-test',
+    homeDir: '/nonexistent-test-home',
+    env: {
+      ANTIGRAVITY_DEVTOOLS_PORT_FILE: '/nonexistent-test-home/DevToolsActivePort',
+      ANTIGRAVITY_DEVTOOLS_PORT: String(cdpPort),
+    },
+    WebSocketImpl: MockCdpWebSocket,
+  });
+
+  try {
+    const syncRes = await controller.syncAllWindows();
+    assert.equal(syncRes.ok, true);
+    assert.equal(syncRes.targets, 1);
+    assert.equal(syncRes.injected, 1);
+    assert.equal(syncRes.aliveCount, 1);
+    assert.equal(controller.getBridgeStatus().state, 'active');
+
+    const { port, token } = controller.getBridgeInfo();
+    assert.ok(port > 0);
+
+    // 经 CDP 认证的 Antigravity v2.40.0 http://127.0.0.1:61182 Origin 应被动态放行
+    const allowedRes = await fetch(`http://127.0.0.1:${port}/api/telemetry`, {
+      headers: { Origin: 'http://127.0.0.1:61182', 'X-Usage-Monitor-Token': token },
+    });
+    assert.equal(allowedRes.status, 200);
+
+    // 未在 CDP 中发现的陌生本机 http:// Origin 依然被严格拦截（403）
+    const deniedRes = await fetch(`http://127.0.0.1:${port}/api/telemetry`, {
+      headers: { Origin: 'http://127.0.0.1:59999', 'X-Usage-Monitor-Token': token },
+    });
+    assert.equal(deniedRes.status, 403);
+  } finally {
+    await controller.stop();
+    await new Promise((resolve) => cdpServer.close(resolve));
   }
 });
