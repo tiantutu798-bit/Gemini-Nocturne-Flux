@@ -1325,6 +1325,10 @@ export async function buildTelemetryPayloadInternal(
     // 账本观测异常绝不阻断主遥测响应
   }
   const quotaCalibration = turnQuotaLedger.getPoolCalibration(accountScope || '');
+  const pendingResetEvent = turnQuotaLedger.getPendingResetEvent(
+    accountScope || '',
+    String(settings?.language || '').toLowerCase().startsWith('en')
+  );
   const activeTurnQuotaLedger = turnQuotaLedger.getConversationTurnLedger(
     accountScope || '',
     activeCascadeId || ''
@@ -1796,6 +1800,7 @@ export async function buildTelemetryPayloadInternal(
         return (order[a.family] ?? 99) - (order[b.family] ?? 99);
       }),
       calibration: quotaCalibration,
+      pendingResetEvent,
       weekly: {
         isOfficial: useOfficialWeekly,
         poolFamily: activePoolKey,

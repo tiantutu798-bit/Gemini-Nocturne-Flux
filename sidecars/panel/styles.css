@@ -5906,7 +5906,11 @@ html[data-standalone="true"] .app-shell {
   .wm-capsule-btn.is-wing-afterglow .wm-wing-rim,
   .wm-capsule-btn.is-wing-afterglow .wm-wing-shimmer::before,
   .wm-cap-slot.is-quota-reborn,
-  .wm-reset-toast-star {
+  .wm-reset-toast-star,
+  .wm-fs-wing-stage.is-active .wm-fs-wing-veil,
+  .wm-fs-wing-stage.is-active .wm-fs-wing-core,
+  .wm-fs-wing-stage.is-active .wm-fs-wing-arm,
+  .wm-fs-wing-stage.is-active .wm-fs-wing-wave {
     animation: none !important;
   }
 
@@ -5914,7 +5918,403 @@ html[data-standalone="true"] .app-shell {
     opacity: 0.72;
   }
 
+  .wm-fs-wing-stage.is-active .wm-fs-wing-veil {
+    opacity: 0.55;
+  }
+
   .wm-reset-toast {
     animation-duration: 1.6s;
+  }
+}
+
+/* ============================================================================
+ * 全屏《羽翼余晖 (Fullscreen Wing Afterglow)》光学舞台
+ * 以顶部胶囊实时坐标 (--wing-ox, --wing-oy) 为最亮光心，向整个 Antigravity App 全屏渐暗展翼
+ * ============================================================================ */
+.wm-fs-wing-stage {
+  --wing-ox: 78vw;
+  --wing-oy: 18px;
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 2147483020;
+  contain: strict;
+}
+
+.wm-fs-wing-stage[hidden] {
+  display: none !important;
+}
+
+/* 1. 全屏顶穹渐暗羽晖幕：胶囊处最亮 -> 向四周与底部柔滑渐暗覆盖全屏 */
+.wm-fs-wing-veil {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  mix-blend-mode: screen;
+  will-change: opacity, transform;
+}
+
+/* 2. 胶囊位置最亮星辉光核 */
+.wm-fs-wing-core {
+  position: absolute;
+  left: var(--wing-ox);
+  top: var(--wing-oy);
+  width: 340px;
+  height: 120px;
+  border-radius: 999px;
+  transform: translate(-50%, -44%) scale(0.35);
+  opacity: 0;
+  filter: blur(22px);
+  mix-blend-mode: screen;
+  will-change: transform, opacity;
+}
+
+/* 3. 巨幅左右对称羽翼光弧：从胶囊发源向全屏左右斜下方展翼掠过 */
+.wm-fs-wing-arm {
+  position: absolute;
+  top: calc(var(--wing-oy) - 36px);
+  width: 96vw;
+  height: 68vh;
+  opacity: 0;
+  filter: blur(36px);
+  mix-blend-mode: screen;
+  will-change: transform, opacity;
+}
+
+.wm-fs-wing-arm-left {
+  right: calc(100vw - var(--wing-ox) - 34px);
+  transform-origin: 100% 6%;
+  border-radius: 90% 18% 48% 82% / 36% 18% 74% 88%;
+  transform: scaleX(0.08) scaleY(0.18) rotate(-14deg);
+}
+
+.wm-fs-wing-arm-right {
+  left: calc(var(--wing-ox) - 34px);
+  transform-origin: 0% 6%;
+  border-radius: 18% 90% 82% 48% / 18% 36% 88% 74%;
+  transform: scaleX(0.08) scaleY(0.18) rotate(14deg);
+}
+
+/* 4. 全屏羽翼光波扩散环：从胶囊荡开扫过整屏 */
+.wm-fs-wing-wave {
+  position: absolute;
+  left: var(--wing-ox);
+  top: var(--wing-oy);
+  width: 120vmax;
+  height: 120vmax;
+  border-radius: 50%;
+  transform: translate(-50%, -50%) scale(0.04);
+  opacity: 0;
+  mix-blend-mode: screen;
+  will-change: transform, opacity;
+}
+
+/* --- 全屏 5h 冰蓝极光版（3.4s） --- */
+.wm-fs-wing-stage.is-active[data-wing-afterglow='5h'] .wm-fs-wing-veil {
+  background: radial-gradient(
+    ellipse 145% 118% at var(--wing-ox) var(--wing-oy),
+    rgba(224, 242, 254, 0.52) 0%,
+    rgba(125, 211, 252, 0.36) 13%,
+    rgba(59, 130, 246, 0.22) 34%,
+    rgba(37, 99, 235, 0.11) 60%,
+    rgba(29, 78, 216, 0.045) 84%,
+    rgba(15, 23, 42, 0) 100%
+  );
+  animation: wm-fs-veil-5h 3.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.wm-fs-wing-stage.is-active[data-wing-afterglow='5h'] .wm-fs-wing-core {
+  background: radial-gradient(
+    ellipse at 50% 50%,
+    rgba(240, 249, 255, 0.92) 0%,
+    rgba(125, 211, 252, 0.62) 42%,
+    rgba(56, 189, 248, 0) 78%
+  );
+  animation: wm-fs-core-5h 3.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.wm-fs-wing-stage.is-active[data-wing-afterglow='5h'] .wm-fs-wing-arm-left {
+  background: radial-gradient(
+    ellipse 96% 84% at 96% 10%,
+    rgba(224, 242, 254, 0.66) 0%,
+    rgba(125, 211, 252, 0.42) 26%,
+    rgba(59, 130, 246, 0.2) 56%,
+    rgba(37, 99, 235, 0.05) 80%,
+    rgba(37, 99, 235, 0) 100%
+  );
+  animation: wm-fs-arm-left-5h 3.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.wm-fs-wing-stage.is-active[data-wing-afterglow='5h'] .wm-fs-wing-arm-right {
+  background: radial-gradient(
+    ellipse 96% 84% at 4% 10%,
+    rgba(224, 242, 254, 0.66) 0%,
+    rgba(125, 211, 252, 0.42) 26%,
+    rgba(59, 130, 246, 0.2) 56%,
+    rgba(37, 99, 235, 0.05) 80%,
+    rgba(37, 99, 235, 0) 100%
+  );
+  animation: wm-fs-arm-right-5h 3.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.wm-fs-wing-stage.is-active[data-wing-afterglow='5h'] .wm-fs-wing-wave-primary {
+  background: radial-gradient(
+    circle at 50% 50%,
+    rgba(56, 189, 248, 0) 56%,
+    rgba(125, 211, 252, 0.24) 68%,
+    rgba(224, 242, 254, 0.34) 73%,
+    rgba(59, 130, 246, 0.14) 80%,
+    rgba(59, 130, 246, 0) 90%
+  );
+  animation: wm-fs-wave-expand 2.6s cubic-bezier(0.18, 0.88, 0.28, 1) 0.05s forwards;
+}
+
+/* --- 全屏周限紫金极夜版（4.4s + 二次振翼余波） --- */
+.wm-fs-wing-stage.is-active[data-wing-afterglow='weekly'] .wm-fs-wing-veil {
+  background: radial-gradient(
+    ellipse 152% 124% at var(--wing-ox) var(--wing-oy),
+    rgba(254, 243, 199, 0.56) 0%,
+    rgba(216, 180, 254, 0.44) 14%,
+    rgba(168, 85, 247, 0.27) 35%,
+    rgba(129, 140, 248, 0.14) 60%,
+    rgba(91, 33, 182, 0.06) 84%,
+    rgba(15, 23, 42, 0) 100%
+  );
+  animation: wm-fs-veil-weekly 4.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.wm-fs-wing-stage.is-active[data-wing-afterglow='weekly'] .wm-fs-wing-core {
+  background: radial-gradient(
+    ellipse at 50% 50%,
+    rgba(255, 251, 235, 0.96) 0%,
+    rgba(216, 180, 254, 0.72) 40%,
+    rgba(168, 85, 247, 0.28) 66%,
+    rgba(129, 140, 248, 0) 84%
+  );
+  animation: wm-fs-core-weekly 4.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.wm-fs-wing-stage.is-active[data-wing-afterglow='weekly'] .wm-fs-wing-arm-left {
+  background: radial-gradient(
+    ellipse 98% 88% at 96% 10%,
+    rgba(254, 243, 199, 0.66) 0%,
+    rgba(216, 180, 254, 0.5) 24%,
+    rgba(168, 85, 247, 0.28) 52%,
+    rgba(96, 165, 250, 0.1) 76%,
+    rgba(96, 165, 250, 0) 100%
+  );
+  animation: wm-fs-arm-left-weekly 4.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.wm-fs-wing-stage.is-active[data-wing-afterglow='weekly'] .wm-fs-wing-arm-right {
+  background: radial-gradient(
+    ellipse 98% 88% at 4% 10%,
+    rgba(254, 243, 199, 0.66) 0%,
+    rgba(216, 180, 254, 0.5) 24%,
+    rgba(168, 85, 247, 0.28) 52%,
+    rgba(96, 165, 250, 0.1) 76%,
+    rgba(96, 165, 250, 0) 100%
+  );
+  animation: wm-fs-arm-right-weekly 4.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.wm-fs-wing-stage.is-active[data-wing-afterglow='weekly'] .wm-fs-wing-wave-primary {
+  background: radial-gradient(
+    circle at 50% 50%,
+    rgba(168, 85, 247, 0) 54%,
+    rgba(192, 132, 252, 0.28) 66%,
+    rgba(254, 243, 199, 0.38) 72%,
+    rgba(129, 140, 248, 0.18) 80%,
+    rgba(129, 140, 248, 0) 90%
+  );
+  animation: wm-fs-wave-expand 2.8s cubic-bezier(0.18, 0.88, 0.28, 1) 0.05s forwards;
+}
+
+.wm-fs-wing-stage.is-active[data-wing-afterglow='weekly'] .wm-fs-wing-wave-echo {
+  background: radial-gradient(
+    circle at 50% 50%,
+    rgba(168, 85, 247, 0) 58%,
+    rgba(167, 139, 250, 0.22) 70%,
+    rgba(216, 180, 254, 0.26) 75%,
+    rgba(56, 189, 248, 0.12) 82%,
+    rgba(56, 189, 248, 0) 92%
+  );
+  animation: wm-fs-wave-expand 2.7s cubic-bezier(0.18, 0.88, 0.28, 1) 1.05s forwards;
+}
+
+@keyframes wm-fs-veil-5h {
+  0% {
+    opacity: 0;
+  }
+  16% {
+    opacity: 1;
+  }
+  56% {
+    opacity: 0.62;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes wm-fs-veil-weekly {
+  0% {
+    opacity: 0;
+  }
+  14% {
+    opacity: 1;
+  }
+  38% {
+    opacity: 0.68;
+  }
+  52% {
+    opacity: 0.88;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes wm-fs-core-5h {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -44%) scale(0.32);
+  }
+  18% {
+    opacity: 1;
+    transform: translate(-50%, -44%) scale(1.15);
+  }
+  60% {
+    opacity: 0.48;
+    transform: translate(-50%, -44%) scale(1.38);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -44%) scale(1.55);
+  }
+}
+
+@keyframes wm-fs-core-weekly {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -44%) scale(0.28);
+  }
+  15% {
+    opacity: 1;
+    transform: translate(-50%, -44%) scale(1.26);
+  }
+  40% {
+    opacity: 0.64;
+    transform: translate(-50%, -44%) scale(1.42);
+  }
+  55% {
+    opacity: 0.88;
+    transform: translate(-50%, -44%) scale(1.58);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -44%) scale(1.78);
+  }
+}
+
+@keyframes wm-fs-arm-left-5h {
+  0% {
+    opacity: 0;
+    transform: scaleX(0.08) scaleY(0.16) rotate(-14deg);
+  }
+  22% {
+    opacity: 0.96;
+    transform: scaleX(1.02) scaleY(0.96) rotate(-3deg);
+  }
+  64% {
+    opacity: 0.44;
+    transform: scaleX(1.16) scaleY(1.12) rotate(1.5deg);
+  }
+  100% {
+    opacity: 0;
+    transform: scaleX(1.24) scaleY(1.22) rotate(3deg);
+  }
+}
+
+@keyframes wm-fs-arm-right-5h {
+  0% {
+    opacity: 0;
+    transform: scaleX(0.08) scaleY(0.16) rotate(14deg);
+  }
+  22% {
+    opacity: 0.96;
+    transform: scaleX(1.02) scaleY(0.96) rotate(3deg);
+  }
+  64% {
+    opacity: 0.44;
+    transform: scaleX(1.16) scaleY(1.12) rotate(-1.5deg);
+  }
+  100% {
+    opacity: 0;
+    transform: scaleX(1.24) scaleY(1.22) rotate(-3deg);
+  }
+}
+
+@keyframes wm-fs-arm-left-weekly {
+  0% {
+    opacity: 0;
+    transform: scaleX(0.06) scaleY(0.14) rotate(-16deg);
+  }
+  18% {
+    opacity: 1;
+    transform: scaleX(1.06) scaleY(1.02) rotate(-3.5deg);
+  }
+  42% {
+    opacity: 0.62;
+    transform: scaleX(1.14) scaleY(1.08) rotate(-0.5deg);
+  }
+  56% {
+    opacity: 0.86;
+    transform: scaleX(1.24) scaleY(1.18) rotate(1.5deg);
+  }
+  100% {
+    opacity: 0;
+    transform: scaleX(1.36) scaleY(1.3) rotate(3.5deg);
+  }
+}
+
+@keyframes wm-fs-arm-right-weekly {
+  0% {
+    opacity: 0;
+    transform: scaleX(0.06) scaleY(0.14) rotate(16deg);
+  }
+  18% {
+    opacity: 1;
+    transform: scaleX(1.06) scaleY(1.02) rotate(3.5deg);
+  }
+  42% {
+    opacity: 0.62;
+    transform: scaleX(1.14) scaleY(1.08) rotate(0.5deg);
+  }
+  56% {
+    opacity: 0.86;
+    transform: scaleX(1.24) scaleY(1.18) rotate(-1.5deg);
+  }
+  100% {
+    opacity: 0;
+    transform: scaleX(1.36) scaleY(1.3) rotate(-3.5deg);
+  }
+}
+
+@keyframes wm-fs-wave-expand {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.04);
+  }
+  16% {
+    opacity: 0.92;
+  }
+  65% {
+    opacity: 0.34;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(2.15);
   }
 }

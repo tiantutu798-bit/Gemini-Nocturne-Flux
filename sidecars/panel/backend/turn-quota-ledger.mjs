@@ -40,6 +40,28 @@ const TQL_POOL_WINDOW_TAGS = Object.freeze({
   Carbon: { '5h': 'Ca5h', weekly: 'Ca周' },
 });
 
+const TQL_POOL_WINDOW_METRICS = Object.freeze({
+  Gemini: { '5h': 'gemini_5h', weekly: 'gemini_weekly' },
+  'Claude & GPT': { '5h': 'claude_5h', weekly: 'claude_weekly' },
+  Argon: { weekly: 'argon_weekly' },
+  Carbon: { '5h': 'carbon_5h', weekly: 'carbon_weekly' },
+});
+
+const TQL_MAX_RESET_FINGERPRINTS = 64;
+const TQL_PENDING_RESET_TTL_MS = 24 * 3600 * 1000;
+
+function tqlFormatResetLabel(events, kind, isEn = false) {
+  const uniqueTags = [];
+  for (const ev of events || []) {
+    if (ev?.tag && !uniqueTags.includes(ev.tag)) uniqueTags.push(ev.tag);
+  }
+  const tagText = uniqueTags.join(' · ') || (kind === 'weekly' ? 'G周' : 'G5h');
+  if (isEn) {
+    return kind === 'weekly' ? `${tagText} Weekly Quota Refreshed` : `${tagText} Quota Refreshed`;
+  }
+  return kind === 'weekly' ? `${tagText} 周限额度已回满` : `${tagText} 额度已重置`;
+}
+
 function tqlClamp(val, min, max) {
   return Math.max(min, Math.min(max, val));
 }
@@ -203,9 +225,20 @@ export function createTurnQuotaLedger({
   const windowStates = new Map();
   // key: `${accountKey}::${cascadeId}` -> { updatedAtMs, turns: { [turnIdx]: { drops: { [tag]: ... } } } }
   const convRecords = new Map();
+  // 跨重启持久化：已播报的周期重置指纹与尚未被前端播放确认的重置事件
+  const firedResetFingerprints = new Set();
+  const pendingResetEvents = new Map(); // accountKey -> { eventId, kind, events, metricKeys, detectedAtMs }
   // 内存态（不落盘）：记录上一次观测时某会话每轮在各池子上的累计费用，用于求本拍净增量
   // key: `${accountKey}::${cascadeId}` -> { turnCosts: Map<number, Record<string, number>>, lastActiveTurn: number, lastActiveAtMs: number }
   const liveConvCursors = new Map();
+
+  function rememberResetFingerprint(fp) {
+    firedResetFingerprints.add(fp);
+    if (firedResetFingerprints.size > TQL_MAX_RESET_FINGERPRINTS) {
+      const oldest = firedResetFingerprints.values().next().value;
+      if (oldest) firedResetFingerprints.delete(oldest);
+    }
+  }
 
   function ensureHydrated() {
     if (hydrated) return;
@@ -226,6 +259,28 @@ export function createTurnQuotaLedger({
           if (clean && Object.keys(clean.turns).length > 0) {
             convRecords.set(k, clean);
           }
+        }
+      }
+      if (Array.isArray(raw.firedResetFingerprints)) {
+        for (const fp of raw.firedResetFingerprints.slice(-TQL_MAX_RESET_FINGERPRINTS)) {
+          if (typeof fp === 'string' && fp.trim()) firedResetFingerprints.add(fp.trim());
+        }
+      }
+      if (raw.pendingResetEvents && typeof raw.pendingResetEvents === 'object') {
+        const now = Date.now();
+        for (const [acctKey, ev] of Object.entries(raw.pendingResetEvents)) {
+          if (!ev || typeof ev !== 'object' || !ev.eventId || !Array.isArray(ev.events)) continue;
+          const detectedAtMs = Number(ev.detectedAtMs) || 0;
+          if (detectedAtMs > 0 && now - detectedAtMs > TQL_PENDING_RESET_TTL_MS) continue;
+          pendingResetEvents.set(acctKey, {
+            eventId: String(ev.eventId),
+            kind: ev.kind === 'weekly' ? 'weekly' : '5h',
+            events: ev.events.filter((x) => x && typeof x === 'object' && x.tag),
+            metricKeys: Array.isArray(ev.metricKeys)
+              ? ev.metricKeys.filter((x) => typeof x === 'string' && x)
+              : [],
+            detectedAtMs: detectedAtMs || now,
+          });
         }
       }
     } catch {
@@ -263,11 +318,19 @@ export function createTurnQuotaLedger({
         conversations[k] = rec;
       }
     }
+    const pendingResetsObj = {};
+    for (const [acctKey, ev] of pendingResetEvents.entries()) {
+      if (!ev || !ev.eventId || !Array.isArray(ev.events) || ev.events.length === 0) continue;
+      if (ev.detectedAtMs > 0 && nowMs - ev.detectedAtMs > TQL_PENDING_RESET_TTL_MS) continue;
+      pendingResetsObj[acctKey] = ev;
+    }
     return {
       schemaVersion: TQL_SCHEMA_VERSION,
       updatedAtMs: nowMs,
       windows,
       conversations,
+      firedResetFingerprints: Array.from(firedResetFingerprints).slice(-TQL_MAX_RESET_FINGERPRINTS),
+      pendingResetEvents: pendingResetsObj,
     };
   }
 
@@ -430,7 +493,8 @@ export function createTurnQuotaLedger({
       }
     }
 
-    // 2. 仅当拿到真实且非过期官方配额数据时执行斜率学习与单轮差分归因
+    // 2. 仅当拿到真实且非过期官方配额数据时执行斜率学习、单轮差分归因与跨重启重置检测
+    const detectedResetsThisTick = [];
     if (hasOfficialData && !isQuotaStale && quotaPoolsMap instanceof Map && quotaPoolsMap.size > 0) {
       for (const [poolKey, poolObj] of quotaPoolsMap.entries()) {
         const tagMap = TQL_POOL_WINDOW_TAGS[poolKey];
@@ -445,13 +509,47 @@ export function createTurnQuotaLedger({
           const cycleCost = tqlResolvePoolCycleCost(poolObj, winKey);
           const st = getOrCreateWindowState(accountKey, poolKey, winKey);
 
-          // 检测周期重置
+          // 检测周期重置（覆盖在线重置 + 彻底退出重启后的离线期间重置）
+          const resetAdvanced =
+            st.lastResetMs > 0 && resetMs > 0 && resetMs - st.lastResetMs > TQL_RESET_SHIFT_MS;
           const resetShifted =
             st.lastResetMs > 0 && resetMs > 0 && Math.abs(resetMs - st.lastResetMs) > TQL_RESET_SHIFT_MS;
           const hardRollover =
             st.lastUsedPct !== null &&
             usedPct + 1.5 < st.lastUsedPct &&
             (cycleCost + 0.05 < st.lastCycleCost || usedPct < 1.0);
+
+          if (st.lastUsedPct !== null) {
+            const restoredAfterShift =
+              resetAdvanced &&
+              st.lastUsedPct >= 1.5 &&
+              (usedPct <= 5 || st.lastUsedPct - usedPct >= 15);
+            const crossedDueReset =
+              st.lastResetMs > 0 &&
+              nowMs >= st.lastResetMs - 60_000 &&
+              st.lastUsedPct >= 1.5 &&
+              usedPct <= 2;
+            const fullRefillJump = st.lastUsedPct >= 20 && usedPct <= 0.5;
+            if (restoredAfterShift || crossedDueReset || fullRefillJump) {
+              const cycleBucket =
+                resetMs > 0
+                  ? String(Math.round(resetMs / (10 * 60 * 1000)))
+                  : String(Math.floor(nowMs / (30 * 60 * 1000)));
+              const fp = `${accountKey}::${poolKey}::${winKey}::${cycleBucket}`;
+              if (!firedResetFingerprints.has(fp)) {
+                rememberResetFingerprint(fp);
+                detectedResetsThisTick.push({
+                  poolKey,
+                  windowKey: winKey,
+                  tag,
+                  metricKey: TQL_POOL_WINDOW_METRICS[poolKey]?.[winKey] || '',
+                  resetMs,
+                  prevRemPct: tqlRound(100 - st.lastUsedPct, 1),
+                  nextRemPct: tqlRound(100 - usedPct, 1),
+                });
+              }
+            }
+          }
 
           if (st.lastUsedPct === null || resetShifted || hardRollover) {
             st.lastResetMs = resetMs;
@@ -656,6 +754,39 @@ export function createTurnQuotaLedger({
       }
     }
 
+    if (detectedResetsThisTick.length > 0) {
+      const existing = pendingResetEvents.get(accountKey);
+      const mergedEvents =
+        existing &&
+        Array.isArray(existing.events) &&
+        nowMs - (existing.detectedAtMs || 0) <= TQL_PENDING_RESET_TTL_MS
+          ? [...existing.events]
+          : [];
+      for (const ev of detectedResetsThisTick) {
+        if (
+          !mergedEvents.some(
+            (m) => m.poolKey === ev.poolKey && m.windowKey === ev.windowKey && m.tag === ev.tag
+          )
+        ) {
+          mergedEvents.push(ev);
+        }
+      }
+      const kind = mergedEvents.some((ev) => ev.windowKey === 'weekly') ? 'weekly' : '5h';
+      const metricKeys = Array.from(
+        new Set(mergedEvents.map((ev) => ev.metricKey).filter(Boolean))
+      );
+      pendingResetEvents.set(accountKey, {
+        eventId: `${accountKey}:${kind}:${nowMs}:${mergedEvents.map((e) => e.tag).join('+')}`,
+        kind,
+        events: mergedEvents,
+        metricKeys,
+        detectedAtMs: nowMs,
+      });
+      dirty = true;
+      maybePersist(nowMs, true);
+      return;
+    }
+
     maybePersist(nowMs);
   }
 
@@ -717,6 +848,57 @@ export function createTurnQuotaLedger({
     return out;
   }
 
+  /**
+   * 获取指定账号尚未被前端播放确认的跨重启/实时重置事件（含 5h 与周限）。
+   */
+  function getPendingResetEvent(accountName = '', isEn = false, nowMs = Date.now()) {
+    ensureHydrated();
+    const accountKey = tqlNormalizeAccountKey(accountName);
+    const ev = pendingResetEvents.get(accountKey);
+    if (!ev || !ev.eventId || !Array.isArray(ev.events) || ev.events.length === 0) return null;
+    if (ev.detectedAtMs > 0 && nowMs - ev.detectedAtMs > TQL_PENDING_RESET_TTL_MS) {
+      pendingResetEvents.delete(accountKey);
+      dirty = true;
+      return null;
+    }
+    return {
+      eventId: ev.eventId,
+      accountName: accountKey,
+      kind: ev.kind === 'weekly' ? 'weekly' : '5h',
+      events: ev.events,
+      metricKeys: ev.metricKeys,
+      labelText: tqlFormatResetLabel(ev.events, ev.kind, isEn),
+      detectedAtMs: ev.detectedAtMs,
+    };
+  }
+
+  /**
+   * 确认前端已向用户播放过该重置事件，立即持久化防再次重启时重复播放。
+   */
+  function ackResetEvent(accountName = '', eventId = '', nowMs = Date.now()) {
+    ensureHydrated();
+    const cleanId = String(eventId || '').trim();
+    const accountKey = tqlNormalizeAccountKey(accountName);
+    let removed = false;
+    const cur = pendingResetEvents.get(accountKey);
+    if (cur && (!cleanId || cur.eventId === cleanId)) {
+      pendingResetEvents.delete(accountKey);
+      removed = true;
+    } else if (cleanId) {
+      for (const [k, v] of pendingResetEvents.entries()) {
+        if (v?.eventId === cleanId) {
+          pendingResetEvents.delete(k);
+          removed = true;
+        }
+      }
+    }
+    if (removed) {
+      dirty = true;
+      maybePersist(nowMs, true);
+    }
+    return removed;
+  }
+
   function flush(nowMs = Date.now()) {
     maybePersist(nowMs, true);
   }
@@ -725,6 +907,8 @@ export function createTurnQuotaLedger({
     observe,
     getPoolCalibration,
     getConversationTurnLedger,
+    getPendingResetEvent,
+    ackResetEvent,
     flush,
   };
 }

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createTurnQuotaLedger } from '../backend/turn-quota-ledger.mjs';
 import {
   buildPreviewAfterglowPayload,
   createQuotaResetTracker,
@@ -139,9 +140,10 @@ test('QuotaResetTracker: detects 5h reset, weekly reset, combined reset, and ded
 });
 
 test('mountCapsuleWingAfterglow: toggles classes, highlights matching slots, and cleans up on dispose', () => {
-  function makeMockEl(tag = 'span') {
+  function makeMockEl(tag = 'span', rect = null) {
     const attrs = new Map();
     const classes = new Set();
+    const styles = new Map();
     const children = [];
     const el = {
       tagName: tag.toUpperCase(),
@@ -149,6 +151,11 @@ test('mountCapsuleWingAfterglow: toggles classes, highlights matching slots, and
       children,
       firstChild: null,
       textContent: '',
+      style: {
+        setProperty: (k, v) => styles.set(k, String(v)),
+        getPropertyValue: (k) => styles.get(k) || '',
+      },
+      getBoundingClientRect: () => rect || { left: 0, top: 0, width: 0, height: 0 },
       classList: {
         add: (...cs) => cs.forEach((c) => classes.add(c)),
         remove: (...cs) => cs.forEach((c) => classes.delete(c)),
@@ -193,13 +200,15 @@ test('mountCapsuleWingAfterglow: toggles classes, highlights matching slots, and
   };
 
   try {
-    const capsuleBtn = makeMockEl('button');
+    const portalShadow = makeMockEl('div');
+    const capsuleBtn = makeMockEl('button', { left: 900, top: 6, width: 120, height: 28 });
     const slotG5h = makeMockEl('span');
     slotG5h.setAttribute('data-metric', 'gemini_5h');
     const slotGWk = makeMockEl('span');
     slotGWk.setAttribute('data-metric', 'gemini_weekly');
 
     const ctrl = mountCapsuleWingAfterglow(capsuleBtn, {
+      portalRoot: portalShadow,
       getSlotElements: () => [slotG5h, slotGWk],
       isComposerDock: () => false,
     });
@@ -212,11 +221,141 @@ test('mountCapsuleWingAfterglow: toggles classes, highlights matching slots, and
     assert.equal(slotGWk.classList.contains('is-quota-reborn'), true);
     assert.equal(slotG5h.classList.contains('is-quota-reborn'), false);
 
+    // 验证全屏舞台挂载到 portalShadow，且准确锁定胶囊中心光心坐标
+    const fsStage = ctrl.getFullscreenStageEl();
+    assert.ok(fsStage, 'Fullscreen stage should mount when portalRoot is provided');
+    assert.equal(fsStage.classList.contains('is-active'), true);
+    assert.equal(fsStage.getAttribute('data-wing-afterglow'), 'weekly');
+    assert.equal(fsStage.style.getPropertyValue('--wing-ox'), '960px');
+    assert.equal(fsStage.style.getPropertyValue('--wing-oy'), '20px');
+
     ctrl.dispose();
     assert.equal(ctrl.isPlaying(), false);
     assert.equal(capsuleBtn.classList.contains('is-wing-afterglow'), false);
     assert.equal(slotGWk.classList.contains('is-quota-reborn'), false);
+    assert.equal(fsStage.classList.contains('is-active'), false);
   } finally {
     globalThis.document = prevDoc;
   }
+});
+
+test('TurnQuotaLedger: persists across full App quit/relaunch, triggers afterglow on 100% return, and stops after ack', () => {
+  let diskSnapshot = null;
+  const tBeforeQuit = Date.parse('2026-12-19T12:00:00.000Z');
+  const reset5hOld = '2026-12-19T16:00:00.000Z';
+  const resetWkOld = '2026-12-21T08:00:00.000Z';
+
+  // 进程 1（退出 App 前）：G5h 用掉 42%，G周 用掉 88%
+  const ledgerRun1 = createTurnQuotaLedger({
+    loadState: () => diskSnapshot,
+    saveState: (payload) => {
+      diskSnapshot = JSON.parse(JSON.stringify(payload));
+    },
+    persistMinIntervalMs: 0,
+  });
+  ledgerRun1.observe({
+    accountName: 'user@example.com',
+    quotaPoolsMap: new Map([
+      [
+        'Gemini',
+        {
+          poolKey: 'Gemini',
+          family: 'Gemini',
+          usedPct: 42.0,
+          remainingPct: 58.0,
+          resetTime: reset5hOld,
+          weeklyUsedPct: 88.0,
+          weeklyRemainingPct: 12.0,
+          weeklyResetTime: resetWkOld,
+          cycle5h: { costUsd: 12.0 },
+          cycleWeekly: { costUsd: 55.0 },
+        },
+      ],
+    ]),
+    hasOfficialData: true,
+    nowMs: tBeforeQuit,
+  });
+  ledgerRun1.flush(tBeforeQuit);
+  assert.ok(diskSnapshot, 'State should persist before quit');
+  assert.equal(ledgerRun1.getPendingResetEvent('user@example.com'), null);
+
+  // 彻底退出 App 6 小时后重启（进程 2，全新内存、仅从硬盘加载 diskSnapshot；G5h 已在离线期间回满 100%，甚至 resetTime 暂空）
+  const tAfterRelaunch = Date.parse('2026-12-19T18:00:00.000Z');
+  const ledgerRun2 = createTurnQuotaLedger({
+    loadState: () => diskSnapshot,
+    saveState: (payload) => {
+      diskSnapshot = JSON.parse(JSON.stringify(payload));
+    },
+    persistMinIntervalMs: 0,
+  });
+  ledgerRun2.observe({
+    accountName: 'user@example.com',
+    quotaPoolsMap: new Map([
+      [
+        'Gemini',
+        {
+          poolKey: 'Gemini',
+          family: 'Gemini',
+          usedPct: 0,
+          remainingPct: 100,
+          resetTime: '', // 离线后尚未发起首轮，resetTime 可能暂时为空
+          weeklyUsedPct: 88.0,
+          weeklyRemainingPct: 12.0,
+          weeklyResetTime: resetWkOld,
+          cycle5h: { costUsd: 0 },
+          cycleWeekly: { costUsd: 55.0 },
+        },
+      ],
+    ]),
+    hasOfficialData: true,
+    nowMs: tAfterRelaunch,
+  });
+
+  const pendingAfterRelaunch = ledgerRun2.getPendingResetEvent('user@example.com', false, tAfterRelaunch);
+  assert.ok(pendingAfterRelaunch, 'Relaunching after offline 5h reset must produce pendingResetEvent');
+  assert.equal(pendingAfterRelaunch.kind, '5h');
+  assert.deepEqual(pendingAfterRelaunch.metricKeys, ['gemini_5h']);
+  assert.match(pendingAfterRelaunch.labelText, /G5h/);
+
+  // 确认播放后立即落盘清除；再次重启同周期不再重复闪
+  assert.equal(
+    ledgerRun2.ackResetEvent('user@example.com', pendingAfterRelaunch.eventId, tAfterRelaunch + 1000),
+    true
+  );
+  assert.equal(ledgerRun2.getPendingResetEvent('user@example.com', false, tAfterRelaunch + 2000), null);
+
+  const ledgerRun3 = createTurnQuotaLedger({
+    loadState: () => diskSnapshot,
+    saveState: (payload) => {
+      diskSnapshot = JSON.parse(JSON.stringify(payload));
+    },
+    persistMinIntervalMs: 0,
+  });
+  ledgerRun3.observe({
+    accountName: 'user@example.com',
+    quotaPoolsMap: new Map([
+      [
+        'Gemini',
+        {
+          poolKey: 'Gemini',
+          family: 'Gemini',
+          usedPct: 0,
+          remainingPct: 100,
+          resetTime: '',
+          weeklyUsedPct: 88.0,
+          weeklyRemainingPct: 12.0,
+          weeklyResetTime: resetWkOld,
+          cycle5h: { costUsd: 0 },
+          cycleWeekly: { costUsd: 55.0 },
+        },
+      ],
+    ]),
+    hasOfficialData: true,
+    nowMs: tAfterRelaunch + 5 * 60_000,
+  });
+  assert.equal(
+    ledgerRun3.getPendingResetEvent('user@example.com', false, tAfterRelaunch + 5 * 60_000),
+    null,
+    'Already-acked reset cycle should not replay on immediate second relaunch'
+  );
 });

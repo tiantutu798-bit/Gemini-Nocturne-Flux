@@ -12503,8 +12503,8 @@ const { buildPreviewAfterglowPayload, createQuotaResetTracker, mountCapsuleWingA
 
 
 const RESET_SHIFT_THRESHOLD_MS = 30 * 60 * 1000;
-const DURATION_5H_MS = 3100;
-const DURATION_WEEKLY_MS = 3900;
+const DURATION_5H_MS = 3500;
+const DURATION_WEEKLY_MS = 4500;
 
 const POOL_META_TABLE = Object.freeze([
   {
@@ -12777,10 +12777,12 @@ function createQuotaResetTracker() {
 }
 
 /**
- * 在顶栏胶囊按钮上挂载《羽翼余晖》光学图层与轻盈提示微标控制器。
+ * 在顶栏胶囊与全屏 Portal 顶层挂载《羽翼余晖》光学舞台与轻盈提示微标控制器。
+ * 特效以顶栏胶囊真实坐标为最亮光心，向整个 Antigravity App 全屏渐变展翼扩散。
  *
  * @param {HTMLElement} capsuleBtn
  * @param {{
+ *   portalRoot?: ShadowRoot|HTMLElement|null,
  *   getSlotElements?: () => HTMLElement[],
  *   isComposerDock?: () => boolean
  * }} [options]
@@ -12794,11 +12796,13 @@ function mountCapsuleWingAfterglow(capsuleBtn, options = {}) {
     };
   }
 
+  const portalRoot = options.portalRoot || null;
   const getSlotElements =
     typeof options.getSlotElements === 'function' ? options.getSlotElements : () => [];
   const isComposerDock =
     typeof options.isComposerDock === 'function' ? options.isComposerDock : () => false;
 
+  // 1. 胶囊本体光源核图层（保持胶囊处最亮）
   const wingBloom = h('span', { className: 'wm-wing-bloom', 'aria-hidden': 'true' });
   const wingLeft = h('span', { className: 'wm-wing-feather wm-wing-left', 'aria-hidden': 'true' });
   const wingRight = h('span', { className: 'wm-wing-feather wm-wing-right', 'aria-hidden': 'true' });
@@ -12829,9 +12833,51 @@ function mountCapsuleWingAfterglow(capsuleBtn, options = {}) {
   capsuleBtn.insertBefore(fxLayer, capsuleBtn.firstChild || null);
   capsuleBtn.appendChild(toastEl);
 
+  // 2. 全屏《羽翼余晖》光学舞台（挂在 body 顶层 Portal Shadow Root，穿透顶栏裁切覆盖整个 App）
+  let fsStageEl = null;
+  if (portalRoot && typeof portalRoot.appendChild === 'function') {
+    const fsVeil = h('div', { className: 'wm-fs-wing-veil', 'aria-hidden': 'true' });
+    const fsCore = h('div', { className: 'wm-fs-wing-core', 'aria-hidden': 'true' });
+    const fsArmLeft = h('div', { className: 'wm-fs-wing-arm wm-fs-wing-arm-left', 'aria-hidden': 'true' });
+    const fsArmRight = h('div', { className: 'wm-fs-wing-arm wm-fs-wing-arm-right', 'aria-hidden': 'true' });
+    const fsWavePrimary = h('div', { className: 'wm-fs-wing-wave wm-fs-wing-wave-primary', 'aria-hidden': 'true' });
+    const fsWaveEcho = h('div', { className: 'wm-fs-wing-wave wm-fs-wing-wave-echo', 'aria-hidden': 'true' });
+    fsStageEl = h(
+      'div',
+      {
+        className: 'wm-fs-wing-stage',
+        'aria-hidden': 'true',
+        hidden: true,
+      },
+      [fsVeil, fsArmLeft, fsArmRight, fsWavePrimary, fsWaveEcho, fsCore]
+    );
+    portalRoot.appendChild(fsStageEl);
+  }
+
   let clearTimer = null;
   let playing = false;
   let activeSlotEls = [];
+
+  function syncFullscreenOrigin() {
+    if (!fsStageEl || !fsStageEl.style) return;
+    const winW =
+      (typeof window !== 'undefined' && Number(window.innerWidth)) || 1280;
+    const winH =
+      (typeof window !== 'undefined' && Number(window.innerHeight)) || 800;
+    let ox = Math.round(winW * 0.78);
+    let oy = 18;
+    try {
+      const rect = capsuleBtn.getBoundingClientRect?.();
+      if (rect && rect.width > 4 && rect.height > 4) {
+        ox = Math.round(rect.left + rect.width * 0.5);
+        oy = Math.round(rect.top + rect.height * 0.5);
+      }
+    } catch {}
+    ox = Math.max(24, Math.min(Math.max(24, winW - 24), ox));
+    oy = Math.max(8, Math.min(Math.max(8, winH - 24), oy));
+    fsStageEl.style.setProperty?.('--wing-ox', `${ox}px`);
+    fsStageEl.style.setProperty?.('--wing-oy', `${oy}px`);
+  }
 
   function clearActiveVisuals() {
     if (clearTimer) {
@@ -12844,6 +12890,11 @@ function mountCapsuleWingAfterglow(capsuleBtn, options = {}) {
     patchAttr(toastEl, 'hidden', true);
     patchAttr(toastEl, 'data-wing-kind', null);
     patchAttr(toastEl, 'data-toast-dir', null);
+    if (fsStageEl) {
+      patchClasses(fsStageEl, { 'is-active': false });
+      patchAttr(fsStageEl, 'data-wing-afterglow', null);
+      patchAttr(fsStageEl, 'hidden', true);
+    }
     for (const el of activeSlotEls) {
       patchClasses(el, { 'is-quota-reborn': false });
     }
@@ -12856,11 +12907,12 @@ function mountCapsuleWingAfterglow(capsuleBtn, options = {}) {
     const labelText = String(payload.labelText || '').trim();
     const metricSet = new Set(Array.isArray(payload.metricKeys) ? payload.metricKeys : []);
 
-    // 若正在播上一次（例如用户连续点击预览），先复位并强制重排以干净重播关键帧
+    // 若正在播上一次（例如连续点击试看），先复位并强制重排以干净重播全部关键帧
     if (playing) {
       clearActiveVisuals();
       try {
         void capsuleBtn.offsetWidth;
+        if (fsStageEl) void fsStageEl.offsetWidth;
       } catch {}
     }
 
@@ -12868,6 +12920,13 @@ function mountCapsuleWingAfterglow(capsuleBtn, options = {}) {
     const toastDir = isComposerDock() ? 'up' : 'down';
     patchAttr(capsuleBtn, 'data-wing-afterglow', kind);
     patchClasses(capsuleBtn, { 'is-wing-afterglow': true });
+
+    if (fsStageEl) {
+      syncFullscreenOrigin();
+      patchAttr(fsStageEl, 'hidden', false);
+      patchAttr(fsStageEl, 'data-wing-afterglow', kind);
+      patchClasses(fsStageEl, { 'is-active': true });
+    }
 
     if (labelText) {
       patchText(toastText, labelText);
@@ -12901,6 +12960,7 @@ function mountCapsuleWingAfterglow(capsuleBtn, options = {}) {
   return {
     trigger,
     isPlaying: () => playing,
+    getFullscreenStageEl: () => fsStageEl,
     dispose() {
       clearActiveVisuals();
       try {
@@ -12908,6 +12968,9 @@ function mountCapsuleWingAfterglow(capsuleBtn, options = {}) {
       } catch {}
       try {
         toastEl.remove();
+      } catch {}
+      try {
+        fsStageEl?.remove();
       } catch {}
     },
   };
@@ -22855,13 +22918,6 @@ function mountWindowOverlay() {
   capsuleShadow.appendChild(capsuleBtn);
   capsuleShadow.appendChild(topbarUpdateBtn);
 
-  // 额度重置仪式感：5h / 周限重置检测 + 顶栏胶囊《羽翼余晖》光学控制器
-  const quotaResetTracker = createQuotaResetTracker();
-  const wingAfterglow = mountCapsuleWingAfterglow(capsuleBtn, {
-    getSlotElements: () => capsuleSlots.map((slot) => slot.el),
-    isComposerDock: () => String(capsuleHost.getAttribute('data-dock') || '') === 'composer',
-  });
-
   // --- 2. 创建 Body 顶层浮层 Portal Shadow Host ---
   const portalHost = document.createElement('div');
   portalHost.id = PORTAL_HOST_ID;
@@ -22871,6 +22927,49 @@ function mountWindowOverlay() {
   const portalStyleEl = document.createElement('style');
   portalStyleEl.textContent = stylesCss;
   portalShadow.appendChild(portalStyleEl);
+
+  // 额度重置仪式感：跨重启持久化事件 + 实时检测 + 顶栏胶囊发源的全屏《羽翼余晖》光学舞台
+  const shellMountedAtMs = Date.now();
+  const ackedResetEventIds = new Set();
+  let pendingAfterglowTimer = null;
+  const quotaResetTracker = createQuotaResetTracker();
+  const wingAfterglow = mountCapsuleWingAfterglow(capsuleBtn, {
+    portalRoot: portalShadow,
+    getSlotElements: () => capsuleSlots.map((slot) => slot.el),
+    isComposerDock: () => String(capsuleHost.getAttribute('data-dock') || '') === 'composer',
+  });
+
+  function acknowledgeQuotaReset(eventId, accountName) {
+    if (!eventId) return;
+    void callSidecarApi('/api/settings', {
+      method: 'POST',
+      body: {
+        __bridgeAction: 'quota_reset_ack',
+        eventId,
+        accountName: accountName || '',
+      },
+    }).catch(() => {});
+  }
+
+  function scheduleQuotaResetAfterglow(payload, { ackEventId = '', accountName = '' } = {}) {
+    if (!payload || disposed) return;
+    const elapsedSinceMount = Date.now() - shellMountedAtMs;
+    const playNow = () => {
+      pendingAfterglowTimer = null;
+      if (disposed) return;
+      const played = wingAfterglow.trigger(payload);
+      if (played && ackEventId) {
+        acknowledgeQuotaReset(ackEventId, accountName);
+      }
+    };
+    // 刚重新启动 Antigravity 进来的前 2 秒内，稍缓 650ms 等主窗口与胶囊坐标稳定后再全屏绽放
+    if (elapsedSinceMount < 2000) {
+      if (pendingAfterglowTimer) clearTimeout(pendingAfterglowTimer);
+      pendingAfterglowTimer = setTimeout(playNow, 650);
+    } else {
+      playNow();
+    }
+  }
 
   const initialSettings = telemetryStore.getState().telemetry?.settings;
 
@@ -23972,9 +24071,21 @@ function mountWindowOverlay() {
     patchClasses(capsuleBtn, { 'is-running': slotCtx.isRunning });
     applyCapsuleSlots(slotKeys, slotCtx);
 
-    const quotaResetEvent = quotaResetTracker.observe(telemetry);
-    if (quotaResetEvent) {
-      wingAfterglow.trigger(quotaResetEvent);
+    // 优先消费后端持久化检测到的跨重启/在线重置事件，其次用前端实时追踪器双保险兜底
+    const liveTrackerEvent = quotaResetTracker.observe(telemetry);
+    const backendPendingReset = telemetry?.quotas?.pendingResetEvent;
+    if (
+      backendPendingReset &&
+      backendPendingReset.eventId &&
+      !ackedResetEventIds.has(backendPendingReset.eventId)
+    ) {
+      ackedResetEventIds.add(backendPendingReset.eventId);
+      scheduleQuotaResetAfterglow(backendPendingReset, {
+        ackEventId: backendPendingReset.eventId,
+        accountName: backendPendingReset.accountName || '',
+      });
+    } else if (liveTrackerEvent && !wingAfterglow.isPlaying()) {
+      scheduleQuotaResetAfterglow(liveTrackerEvent);
     }
 
     const updateMode = normalizeClientUpdateMode(
@@ -24390,6 +24501,10 @@ function mountWindowOverlay() {
         turnCardsRafId = 0;
       }
       disposeTurnUsageCardsInViewport(document);
+      if (pendingAfterglowTimer) {
+        clearTimeout(pendingAfterglowTimer);
+        pendingAfterglowTimer = null;
+      }
       wingAfterglow.dispose();
       quotaResetTracker.reset();
       stopPolling();

@@ -43,6 +43,7 @@ import {
   syncCloudCatalog,
 } from './plugin-updater.mjs';
 import { getCloudStatus } from './pricing-catalog.mjs';
+import { getDefaultTurnQuotaLedger } from './turn-quota-ledger.mjs';
 import { buildTelemetryPayload } from './telemetry-builder.mjs';
 import {
   ensureDesktopLaunchEntriesConfigured,
@@ -487,6 +488,16 @@ export async function dispatchBridgeApiRequest(pathname, method, data, opts = un
     case 'settings':
       if (isPlainObject(data) && data.__bridgeAction === 'relaunch') {
         return executeBridgeRelaunchAction();
+      }
+      if (isPlainObject(data) && data.__bridgeAction === 'quota_reset_ack') {
+        const eventId = String(data.eventId || '').trim();
+        const accountName = String(data.accountName || '').trim();
+        const acked = getDefaultTurnQuotaLedger().ackResetEvent(accountName, eventId);
+        return {
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ ok: true, acked }),
+        };
       }
       return executeSettingsAction(data);
     case 'accounts_get':

@@ -27,7 +27,7 @@ import {
   patchClasses,
   patchText,
 } from '../../core/domPatch.js';
-import { deliverCdpBridgeResponses, getWindowBridgeConfig } from '../../core/httpClient.js';
+import { callSidecarApi, deliverCdpBridgeResponses, getWindowBridgeConfig } from '../../core/httpClient.js';
 import { i18nStore, setI18nLanguage, t } from '../../i18n/index.js';
 import { createSvgIcon, patchSvgIcon } from '../../icons/SvgIcon.js';
 import {
@@ -1336,13 +1336,6 @@ export function mountWindowOverlay() {
   capsuleShadow.appendChild(capsuleBtn);
   capsuleShadow.appendChild(topbarUpdateBtn);
 
-  // 额度重置仪式感：5h / 周限重置检测 + 顶栏胶囊《羽翼余晖》光学控制器
-  const quotaResetTracker = createQuotaResetTracker();
-  const wingAfterglow = mountCapsuleWingAfterglow(capsuleBtn, {
-    getSlotElements: () => capsuleSlots.map((slot) => slot.el),
-    isComposerDock: () => String(capsuleHost.getAttribute('data-dock') || '') === 'composer',
-  });
-
   // --- 2. 创建 Body 顶层浮层 Portal Shadow Host ---
   const portalHost = document.createElement('div');
   portalHost.id = PORTAL_HOST_ID;
@@ -1352,6 +1345,49 @@ export function mountWindowOverlay() {
   const portalStyleEl = document.createElement('style');
   portalStyleEl.textContent = stylesCss;
   portalShadow.appendChild(portalStyleEl);
+
+  // 额度重置仪式感：跨重启持久化事件 + 实时检测 + 顶栏胶囊发源的全屏《羽翼余晖》光学舞台
+  const shellMountedAtMs = Date.now();
+  const ackedResetEventIds = new Set();
+  let pendingAfterglowTimer = null;
+  const quotaResetTracker = createQuotaResetTracker();
+  const wingAfterglow = mountCapsuleWingAfterglow(capsuleBtn, {
+    portalRoot: portalShadow,
+    getSlotElements: () => capsuleSlots.map((slot) => slot.el),
+    isComposerDock: () => String(capsuleHost.getAttribute('data-dock') || '') === 'composer',
+  });
+
+  function acknowledgeQuotaReset(eventId, accountName) {
+    if (!eventId) return;
+    void callSidecarApi('/api/settings', {
+      method: 'POST',
+      body: {
+        __bridgeAction: 'quota_reset_ack',
+        eventId,
+        accountName: accountName || '',
+      },
+    }).catch(() => {});
+  }
+
+  function scheduleQuotaResetAfterglow(payload, { ackEventId = '', accountName = '' } = {}) {
+    if (!payload || disposed) return;
+    const elapsedSinceMount = Date.now() - shellMountedAtMs;
+    const playNow = () => {
+      pendingAfterglowTimer = null;
+      if (disposed) return;
+      const played = wingAfterglow.trigger(payload);
+      if (played && ackEventId) {
+        acknowledgeQuotaReset(ackEventId, accountName);
+      }
+    };
+    // 刚重新启动 Antigravity 进来的前 2 秒内，稍缓 650ms 等主窗口与胶囊坐标稳定后再全屏绽放
+    if (elapsedSinceMount < 2000) {
+      if (pendingAfterglowTimer) clearTimeout(pendingAfterglowTimer);
+      pendingAfterglowTimer = setTimeout(playNow, 650);
+    } else {
+      playNow();
+    }
+  }
 
   const initialSettings = telemetryStore.getState().telemetry?.settings;
 
@@ -2453,9 +2489,21 @@ export function mountWindowOverlay() {
     patchClasses(capsuleBtn, { 'is-running': slotCtx.isRunning });
     applyCapsuleSlots(slotKeys, slotCtx);
 
-    const quotaResetEvent = quotaResetTracker.observe(telemetry);
-    if (quotaResetEvent) {
-      wingAfterglow.trigger(quotaResetEvent);
+    // 优先消费后端持久化检测到的跨重启/在线重置事件，其次用前端实时追踪器双保险兜底
+    const liveTrackerEvent = quotaResetTracker.observe(telemetry);
+    const backendPendingReset = telemetry?.quotas?.pendingResetEvent;
+    if (
+      backendPendingReset &&
+      backendPendingReset.eventId &&
+      !ackedResetEventIds.has(backendPendingReset.eventId)
+    ) {
+      ackedResetEventIds.add(backendPendingReset.eventId);
+      scheduleQuotaResetAfterglow(backendPendingReset, {
+        ackEventId: backendPendingReset.eventId,
+        accountName: backendPendingReset.accountName || '',
+      });
+    } else if (liveTrackerEvent && !wingAfterglow.isPlaying()) {
+      scheduleQuotaResetAfterglow(liveTrackerEvent);
     }
 
     const updateMode = normalizeClientUpdateMode(
@@ -2871,6 +2919,10 @@ export function mountWindowOverlay() {
         turnCardsRafId = 0;
       }
       disposeTurnUsageCardsInViewport(document);
+      if (pendingAfterglowTimer) {
+        clearTimeout(pendingAfterglowTimer);
+        pendingAfterglowTimer = null;
+      }
       wingAfterglow.dispose();
       quotaResetTracker.reset();
       stopPolling();
