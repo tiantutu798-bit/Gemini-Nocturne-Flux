@@ -297,6 +297,12 @@
   user-select: none;
 }
 
+.preview-capsule-bar:has(.wm-capsule-btn.is-wing-afterglow) {
+  overflow: visible;
+  position: relative;
+  z-index: 8;
+}
+
 .preview-capsule-bar.is-composer {
   border-radius: var(--radius-sm);
   background: var(--surface-panel);

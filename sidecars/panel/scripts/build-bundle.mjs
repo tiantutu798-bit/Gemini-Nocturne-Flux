@@ -548,6 +548,7 @@ export function buildBundle(panelDir = PANEL_DIR) {
     'src/components/widgets/LiveActivityWidget.js',
     'src/registries/widgetRegistry.js',
     'src/registries/stepColumnRegistry.js',
+    'src/components/widgets/QuotaResetAfterglow.js',
     'src/components/widgets/CapsuleBarWidget.js',
     'src/components/widgets/TurnUsageCardWidget.js',
     'src/components/widgets/StepTableWidget.js',

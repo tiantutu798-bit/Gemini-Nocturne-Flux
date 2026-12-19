@@ -37,6 +37,11 @@ import {
   syncCapsuleSlotNodes,
 } from '../widgets/CapsuleBarWidget.js';
 import {
+  buildPreviewAfterglowPayload,
+  createQuotaResetTracker,
+  mountCapsuleWingAfterglow,
+} from '../widgets/QuotaResetAfterglow.js';
+import {
   disposeTurnUsageCardsInViewport,
   syncTurnUsageCardsInViewport,
 } from '../widgets/TurnUsageCardWidget.js';
@@ -1331,6 +1336,13 @@ export function mountWindowOverlay() {
   capsuleShadow.appendChild(capsuleBtn);
   capsuleShadow.appendChild(topbarUpdateBtn);
 
+  // 额度重置仪式感：5h / 周限重置检测 + 顶栏胶囊《羽翼余晖》光学控制器
+  const quotaResetTracker = createQuotaResetTracker();
+  const wingAfterglow = mountCapsuleWingAfterglow(capsuleBtn, {
+    getSlotElements: () => capsuleSlots.map((slot) => slot.el),
+    isComposerDock: () => String(capsuleHost.getAttribute('data-dock') || '') === 'composer',
+  });
+
   // --- 2. 创建 Body 顶层浮层 Portal Shadow Host ---
   const portalHost = document.createElement('div');
   portalHost.id = PORTAL_HOST_ID;
@@ -2441,6 +2453,11 @@ export function mountWindowOverlay() {
     patchClasses(capsuleBtn, { 'is-running': slotCtx.isRunning });
     applyCapsuleSlots(slotKeys, slotCtx);
 
+    const quotaResetEvent = quotaResetTracker.observe(telemetry);
+    if (quotaResetEvent) {
+      wingAfterglow.trigger(quotaResetEvent);
+    }
+
     const updateMode = normalizeClientUpdateMode(
       telemetry.settings?.pluginUpdateMode,
       telemetry.settings?.autoUpdatePlugin
@@ -2801,6 +2818,14 @@ export function mountWindowOverlay() {
     isMultiHoverOpen: () => Boolean(multiOpen && !multiPinned),
     isMultiPinnedOpen: () => Boolean(multiOpen && multiPinned),
     getLayoutMode: () => layoutMode,
+    previewQuotaResetAfterglow(kind = '5h') {
+      if (disposed) return false;
+      const isEn = String(telemetryStore.getState().telemetry?.settings?.language || '')
+        .toLowerCase()
+        .startsWith('en');
+      return wingAfterglow.trigger(buildPreviewAfterglowPayload(kind, isEn));
+    },
+    isQuotaAfterglowPlaying: () => wingAfterglow.isPlaying(),
     [WINDOW_OVERLAY_METHODS.getDockKind]: () => String(capsuleHost.getAttribute('data-dock') || ''),
     [WINDOW_OVERLAY_METHODS.getMountMode]: () => lastAppliedMountMode,
     [WINDOW_OVERLAY_METHODS.applyMountMode](nextMode) {
@@ -2846,6 +2871,8 @@ export function mountWindowOverlay() {
         turnCardsRafId = 0;
       }
       disposeTurnUsageCardsInViewport(document);
+      wingAfterglow.dispose();
+      quotaResetTracker.reset();
       stopPolling();
       stopAsyncTelemetryLoop();
       unsubStore();

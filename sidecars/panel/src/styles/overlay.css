@@ -881,3 +881,614 @@
   max-width: 100%;
 }
 
+/* ============================================================================
+ * 额度重置仪式感：《羽翼余晖 (Wing Afterglow)》顶栏胶囊光学特效
+ * 5h 重置：清透冰青 -> 钴蓝 -> 冷白星芒（3.0s）
+ * 周限重置：晨曦冷金 -> 鸢尾琉璃紫 -> 极夜冰蓝 + 二次舒翼余震（3.8s）
+ * ============================================================================ */
+.wm-capsule-btn.is-wing-afterglow {
+  overflow: visible;
+  z-index: 6;
+}
+
+.wm-wing-afterglow {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 0;
+}
+
+.wm-capsule-btn.is-wing-afterglow > .wm-cap-slot,
+.wm-capsule-btn.is-wing-afterglow > .wm-sep {
+  position: relative;
+  z-index: 2;
+}
+
+.wm-capsule-btn.is-wing-afterglow > .wm-wing-afterglow {
+  opacity: 1;
+}
+
+/* 中心羽心柔光核 */
+.wm-wing-bloom {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 118%;
+  height: 220%;
+  border-radius: 999px;
+  transform: translate(-50%, -50%) scaleX(0.28) scaleY(0.65);
+  opacity: 0;
+  filter: blur(11px);
+  will-change: transform, opacity;
+}
+
+/* 对称双翼羽翼弧光 */
+.wm-wing-feather {
+  position: absolute;
+  top: -6px;
+  bottom: -6px;
+  width: 72%;
+  opacity: 0;
+  filter: blur(5.5px);
+  will-change: transform, opacity;
+}
+
+.wm-wing-left {
+  right: 48%;
+  transform-origin: 100% 56%;
+  border-radius: 999px 28% 58% 999px / 85% 32% 72% 100%;
+  transform: scaleX(0.12) scaleY(0.55) skewX(18deg) rotate(4deg);
+}
+
+.wm-wing-right {
+  left: 48%;
+  transform-origin: 0% 56%;
+  border-radius: 28% 999px 999px 58% / 32% 85% 100% 72%;
+  transform: scaleX(0.12) scaleY(0.55) skewX(-18deg) rotate(-4deg);
+}
+
+/* 1px 切面棱镜流光描边（沿胶囊轮廓） */
+.wm-wing-rim {
+  position: absolute;
+  inset: -0.5px;
+  border-radius: inherit;
+  padding: 1px;
+  opacity: 0;
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+  will-change: opacity, transform;
+}
+
+/* 45° 斜向丝绸冷白星芒掠影 */
+.wm-wing-shimmer {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  opacity: 0;
+}
+
+.wm-wing-shimmer::before {
+  content: '';
+  position: absolute;
+  top: -40%;
+  bottom: -40%;
+  left: -35%;
+  width: 44%;
+  transform: translateX(-140%) skewX(-24deg);
+  will-change: transform, opacity;
+}
+
+/* --- 5 小时重置：极光冰青羽翼 --- */
+.wm-capsule-btn[data-wing-afterglow='5h'] .wm-wing-bloom {
+  background: radial-gradient(
+    ellipse at 50% 50%,
+    rgba(224, 242, 254, 0.72) 0%,
+    rgba(96, 165, 250, 0.36) 44%,
+    rgba(56, 189, 248, 0) 76%
+  );
+  animation: wm-wing-bloom-5h 3.0s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.wm-capsule-btn[data-wing-afterglow='5h'] .wm-wing-left {
+  background: linear-gradient(
+    270deg,
+    rgba(232, 244, 255, 0.85) 0%,
+    rgba(125, 211, 252, 0.62) 34%,
+    rgba(96, 165, 250, 0.32) 72%,
+    rgba(56, 189, 248, 0) 100%
+  );
+  animation: wm-wing-spread-left-5h 3.0s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.wm-capsule-btn[data-wing-afterglow='5h'] .wm-wing-right {
+  background: linear-gradient(
+    90deg,
+    rgba(232, 244, 255, 0.85) 0%,
+    rgba(125, 211, 252, 0.62) 34%,
+    rgba(96, 165, 250, 0.32) 72%,
+    rgba(56, 189, 248, 0) 100%
+  );
+  animation: wm-wing-spread-right-5h 3.0s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.wm-capsule-btn[data-wing-afterglow='5h'] .wm-wing-rim {
+  background: linear-gradient(
+    110deg,
+    rgba(125, 211, 252, 0.15) 0%,
+    rgba(125, 211, 252, 0.92) 32%,
+    rgba(240, 249, 255, 1) 50%,
+    rgba(96, 165, 250, 0.92) 68%,
+    rgba(56, 189, 248, 0.15) 100%
+  );
+  animation: wm-wing-rim-fade 3.0s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.wm-capsule-btn[data-wing-afterglow='5h'] .wm-wing-shimmer {
+  opacity: 1;
+}
+
+.wm-capsule-btn[data-wing-afterglow='5h'] .wm-wing-shimmer::before {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(224, 242, 254, 0.56) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  animation: wm-wing-sweep 1.55s cubic-bezier(0.22, 1, 0.36, 1) 0.12s forwards;
+}
+
+/* --- 周限重置：极夜琉纱紫金羽翼 --- */
+.wm-capsule-btn[data-wing-afterglow='weekly'] .wm-wing-bloom {
+  background: radial-gradient(
+    ellipse at 50% 50%,
+    rgba(254, 243, 199, 0.82) 0%,
+    rgba(192, 132, 252, 0.44) 42%,
+    rgba(96, 165, 250, 0.24) 68%,
+    rgba(96, 165, 250, 0) 84%
+  );
+  animation: wm-wing-bloom-weekly 3.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.wm-capsule-btn[data-wing-afterglow='weekly'] .wm-wing-left {
+  background: linear-gradient(
+    270deg,
+    rgba(255, 247, 230, 0.92) 0%,
+    rgba(196, 181, 253, 0.72) 32%,
+    rgba(129, 140, 248, 0.44) 66%,
+    rgba(56, 189, 248, 0) 100%
+  );
+  animation: wm-wing-spread-left-weekly 3.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.wm-capsule-btn[data-wing-afterglow='weekly'] .wm-wing-right {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 247, 230, 0.92) 0%,
+    rgba(196, 181, 253, 0.72) 32%,
+    rgba(129, 140, 248, 0.44) 66%,
+    rgba(56, 189, 248, 0) 100%
+  );
+  animation: wm-wing-spread-right-weekly 3.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.wm-capsule-btn[data-wing-afterglow='weekly'] .wm-wing-rim {
+  background: linear-gradient(
+    110deg,
+    rgba(125, 211, 252, 0.2) 0%,
+    rgba(192, 132, 252, 0.96) 28%,
+    rgba(254, 240, 138, 1) 50%,
+    rgba(125, 211, 252, 0.96) 72%,
+    rgba(167, 139, 250, 0.2) 100%
+  );
+  animation: wm-wing-rim-fade 3.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.wm-capsule-btn[data-wing-afterglow='weekly'] .wm-wing-shimmer {
+  opacity: 1;
+}
+
+.wm-capsule-btn[data-wing-afterglow='weekly'] .wm-wing-shimmer::before {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(254, 243, 199, 0.68) 46%,
+    rgba(216, 180, 254, 0.46) 66%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  animation: wm-wing-sweep-weekly 2.4s cubic-bezier(0.22, 1, 0.36, 1) 0.1s forwards;
+}
+
+/* 刚回满的对应槽位微光呼吸 */
+.wm-cap-slot.is-quota-reborn {
+  animation: wm-slot-reborn-glow 2.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* 轻盈悬浮重置提示微标 */
+.wm-reset-toast {
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 7px);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 999px;
+  background: rgba(16, 18, 24, 0.92);
+  backdrop-filter: blur(12px) saturate(140%);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  border: 1px solid rgba(125, 211, 252, 0.42);
+  box-shadow:
+    0 6px 20px rgba(0, 0, 0, 0.46),
+    0 0 14px rgba(96, 165, 250, 0.28);
+  color: #f8fafc;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 20;
+  transform: translateX(-50%) translateY(-4px) scale(0.94);
+  opacity: 0;
+  animation: wm-reset-toast-down 3.0s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.wm-reset-toast[hidden] {
+  display: none !important;
+}
+
+.wm-reset-toast[data-toast-dir='up'] {
+  top: auto;
+  bottom: calc(100% + 7px);
+  transform: translateX(-50%) translateY(4px) scale(0.94);
+  animation-name: wm-reset-toast-up;
+}
+
+.wm-reset-toast[data-wing-kind='weekly'] {
+  border-color: rgba(216, 180, 254, 0.56);
+  box-shadow:
+    0 8px 24px rgba(0, 0, 0, 0.5),
+    0 0 18px rgba(192, 132, 252, 0.34),
+    0 0 6px rgba(254, 240, 138, 0.24);
+  animation-duration: 3.8s;
+}
+
+/* 纯 CSS 四芒星微标 */
+.wm-reset-toast-star {
+  width: 9px;
+  height: 9px;
+  flex-shrink: 0;
+  background: linear-gradient(135deg, #e0f2fe 0%, #60a5fa 100%);
+  clip-path: polygon(50% 0%, 64% 36%, 100% 50%, 64% 64%, 50% 100%, 36% 64%, 0% 50%, 36% 36%);
+  animation: wm-star-twinkle 1.8s ease-in-out infinite;
+}
+
+.wm-reset-toast[data-wing-kind='weekly'] .wm-reset-toast-star {
+  background: linear-gradient(135deg, #fef08a 0%, #c084fc 60%, #7dd3fc 100%);
+}
+
+/* 关键帧：展翼 -> 舒展 -> 余晖慢褪 */
+@keyframes wm-wing-bloom-5h {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scaleX(0.28) scaleY(0.65);
+  }
+  18% {
+    opacity: 0.92;
+    transform: translate(-50%, -50%) scaleX(1.06) scaleY(1.05);
+  }
+  58% {
+    opacity: 0.42;
+    transform: translate(-50%, -50%) scaleX(1.18) scaleY(0.95);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scaleX(1.26) scaleY(0.85);
+  }
+}
+
+@keyframes wm-wing-bloom-weekly {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scaleX(0.24) scaleY(0.6);
+  }
+  16% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scaleX(1.14) scaleY(1.15);
+  }
+  42% {
+    opacity: 0.62;
+    transform: translate(-50%, -50%) scaleX(1.22) scaleY(1.02);
+  }
+  58% {
+    opacity: 0.82;
+    transform: translate(-50%, -50%) scaleX(1.3) scaleY(1.08);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scaleX(1.42) scaleY(0.9);
+  }
+}
+
+@keyframes wm-wing-spread-left-5h {
+  0% {
+    opacity: 0;
+    transform: scaleX(0.1) scaleY(0.55) skewX(18deg) rotate(5deg);
+  }
+  20% {
+    opacity: 0.95;
+    transform: scaleX(1.04) scaleY(1.05) skewX(10deg) rotate(-2deg);
+  }
+  62% {
+    opacity: 0.36;
+    transform: scaleX(1.26) scaleY(0.9) skewX(6deg) rotate(-3.5deg);
+  }
+  100% {
+    opacity: 0;
+    transform: scaleX(1.38) scaleY(0.76) skewX(4deg) rotate(-4deg);
+  }
+}
+
+@keyframes wm-wing-spread-right-5h {
+  0% {
+    opacity: 0;
+    transform: scaleX(0.1) scaleY(0.55) skewX(-18deg) rotate(-5deg);
+  }
+  20% {
+    opacity: 0.95;
+    transform: scaleX(1.04) scaleY(1.05) skewX(-10deg) rotate(2deg);
+  }
+  62% {
+    opacity: 0.36;
+    transform: scaleX(1.26) scaleY(0.9) skewX(-6deg) rotate(3.5deg);
+  }
+  100% {
+    opacity: 0;
+    transform: scaleX(1.38) scaleY(0.76) skewX(-4deg) rotate(4deg);
+  }
+}
+
+@keyframes wm-wing-spread-left-weekly {
+  0% {
+    opacity: 0;
+    transform: scaleX(0.08) scaleY(0.5) skewX(20deg) rotate(6deg);
+  }
+  17% {
+    opacity: 1;
+    transform: scaleX(1.12) scaleY(1.12) skewX(11deg) rotate(-2.5deg);
+  }
+  42% {
+    opacity: 0.56;
+    transform: scaleX(1.24) scaleY(0.96) skewX(8deg) rotate(-3deg);
+  }
+  58% {
+    opacity: 0.82;
+    transform: scaleX(1.36) scaleY(1.04) skewX(6deg) rotate(-4deg);
+  }
+  100% {
+    opacity: 0;
+    transform: scaleX(1.52) scaleY(0.8) skewX(4deg) rotate(-5deg);
+  }
+}
+
+@keyframes wm-wing-spread-right-weekly {
+  0% {
+    opacity: 0;
+    transform: scaleX(0.08) scaleY(0.5) skewX(-20deg) rotate(-6deg);
+  }
+  17% {
+    opacity: 1;
+    transform: scaleX(1.12) scaleY(1.12) skewX(-11deg) rotate(2.5deg);
+  }
+  42% {
+    opacity: 0.56;
+    transform: scaleX(1.24) scaleY(0.96) skewX(-8deg) rotate(3deg);
+  }
+  58% {
+    opacity: 0.82;
+    transform: scaleX(1.36) scaleY(1.04) skewX(-6deg) rotate(4deg);
+  }
+  100% {
+    opacity: 0;
+    transform: scaleX(1.52) scaleY(0.8) skewX(-4deg) rotate(5deg);
+  }
+}
+
+@keyframes wm-wing-rim-fade {
+  0% {
+    opacity: 0;
+  }
+  16% {
+    opacity: 0.98;
+  }
+  64% {
+    opacity: 0.44;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes wm-wing-sweep {
+  0% {
+    opacity: 0;
+    transform: translateX(-140%) skewX(-24deg);
+  }
+  20% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(360%) skewX(-24deg);
+  }
+}
+
+@keyframes wm-wing-sweep-weekly {
+  0% {
+    opacity: 0;
+    transform: translateX(-140%) skewX(-24deg);
+  }
+  18% {
+    opacity: 1;
+  }
+  52% {
+    opacity: 0;
+    transform: translateX(360%) skewX(-24deg);
+  }
+  54% {
+    opacity: 0;
+    transform: translateX(-140%) skewX(-24deg);
+  }
+  70% {
+    opacity: 0.72;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(360%) skewX(-24deg);
+  }
+}
+
+@keyframes wm-slot-reborn-glow {
+  0% {
+    filter: drop-shadow(0 0 0 rgba(125, 211, 252, 0));
+    transform: scale(1);
+  }
+  22% {
+    filter: drop-shadow(0 0 8px rgba(186, 230, 253, 0.85));
+    transform: scale(1.06);
+  }
+  55% {
+    filter: drop-shadow(0 0 4px rgba(125, 211, 252, 0.45));
+    transform: scale(1.01);
+  }
+  100% {
+    filter: drop-shadow(0 0 0 rgba(125, 211, 252, 0));
+    transform: scale(1);
+  }
+}
+
+@keyframes wm-reset-toast-down {
+  0% {
+    opacity: 0;
+    transform: translateX(-50%) translateY(-5px) scale(0.92);
+  }
+  14% {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0) scale(1);
+  }
+  78% {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(-50%) translateY(3px) scale(0.97);
+  }
+}
+
+@keyframes wm-reset-toast-up {
+  0% {
+    opacity: 0;
+    transform: translateX(-50%) translateY(5px) scale(0.92);
+  }
+  14% {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0) scale(1);
+  }
+  78% {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(-50%) translateY(-3px) scale(0.97);
+  }
+}
+
+@keyframes wm-star-twinkle {
+  0%,
+  100% {
+    transform: scale(0.9) rotate(0deg);
+    opacity: 0.85;
+  }
+  50% {
+    transform: scale(1.16) rotate(45deg);
+    opacity: 1;
+  }
+}
+
+/* 设置页羽翼余晖试看按钮组 */
+.wm-afterglow-preview-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.wm-afterglow-preview-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(125, 211, 252, 0.34);
+  background: rgba(56, 189, 248, 0.1);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    transform 0.12s ease;
+}
+
+.wm-afterglow-preview-btn:hover {
+  background: rgba(56, 189, 248, 0.18);
+  border-color: rgba(125, 211, 252, 0.62);
+}
+
+.wm-afterglow-preview-btn:active {
+  transform: scale(0.96);
+}
+
+.wm-afterglow-preview-btn.is-weekly {
+  border-color: rgba(196, 181, 253, 0.38);
+  background: rgba(167, 139, 250, 0.12);
+}
+
+.wm-afterglow-preview-btn.is-weekly:hover {
+  background: rgba(167, 139, 250, 0.22);
+  border-color: rgba(216, 180, 254, 0.68);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wm-capsule-btn.is-wing-afterglow .wm-wing-bloom,
+  .wm-capsule-btn.is-wing-afterglow .wm-wing-feather,
+  .wm-capsule-btn.is-wing-afterglow .wm-wing-rim,
+  .wm-capsule-btn.is-wing-afterglow .wm-wing-shimmer::before,
+  .wm-cap-slot.is-quota-reborn,
+  .wm-reset-toast-star {
+    animation: none !important;
+  }
+
+  .wm-capsule-btn.is-wing-afterglow .wm-wing-rim {
+    opacity: 0.72;
+  }
+
+  .wm-reset-toast {
+    animation-duration: 1.6s;
+  }
+}
+
+

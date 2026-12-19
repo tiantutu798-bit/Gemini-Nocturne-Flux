@@ -15,6 +15,7 @@ import {
   resolveScopedConversation,
 } from '../../store/telemetryStore.js';
 import { buildFallbackRunningConversations } from './LiveActivityWidget.js';
+import { mountCapsuleWingAfterglow } from './QuotaResetAfterglow.js';
 
 export const RING_RADIUS = 5.2;
 export const RING_CIRCUMFERENCE = +(2 * Math.PI * RING_RADIUS).toFixed(2);
@@ -308,6 +309,10 @@ export const CapsuleBarWidget = defineComponent({
       multiBtn,
       capsuleBtn,
     ]);
+    const previewAfterglow = mountCapsuleWingAfterglow(capsuleBtn, {
+      getSlotElements: () => capsuleSlots.map((slot) => slot.el),
+      isComposerDock: () => hostBarEl.classList.contains('is-composer'),
+    });
 
     // Contextual host chrome affordances for Titlebar vs Composer vs Sidebar-only
     const titlebarLeftMock = h('div', { className: 'preview-host-left is-titlebar' }, [
@@ -406,11 +411,15 @@ export const CapsuleBarWidget = defineComponent({
       el: rootEl,
       refs: {
         update,
+        triggerAfterglow: (payload) => previewAfterglow.trigger(payload),
         multiBtn,
         capsuleBtn,
         capsuleSlots,
         capsuleSeps,
         hostBarEl,
+      },
+      destroy() {
+        previewAfterglow.dispose();
       },
     };
   },

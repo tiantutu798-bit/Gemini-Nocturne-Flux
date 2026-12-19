@@ -6,6 +6,7 @@
  * with simulated telemetry, and supports smooth mouse drag-and-drop reordering.
  */
 
+import { WINDOW_OVERLAY_KEY } from '../../../shared/window-bridge-protocol.mjs';
 import { defineComponent } from '../../core/component.js';
 import { h, patchAttr, patchClasses, patchText } from '../../core/domPatch.js';
 import { getEffectiveLocale, t } from '../../i18n/index.js';
@@ -49,6 +50,7 @@ import { CustomNumberInput } from '../../components/ui/CustomNumberInput.js';
 import { CustomSelect } from '../../components/ui/CustomSelect.js';
 import { SegmentedControl } from '../../components/ui/SegmentedControl.js';
 import { CapsuleBarWidget } from '../../components/widgets/CapsuleBarWidget.js';
+import { buildPreviewAfterglowPayload } from '../../components/widgets/QuotaResetAfterglow.js';
 import { StepTableWidget } from '../../components/widgets/StepTableWidget.js';
 
 const STRUCTURE_THIRD_TABS = Object.freeze([
@@ -334,6 +336,38 @@ export const SettingsStructureTab = defineComponent({
 
     const mountBridgeNotice = BridgeStatusNotice({});
 
+    function triggerWingAfterglowPreview(kind) {
+      const isEn = String(getEffectiveLocale?.() || '').toLowerCase().startsWith('en');
+      const payload = buildPreviewAfterglowPayload(kind, isEn);
+      try {
+        if (typeof window !== 'undefined' && window[WINDOW_OVERLAY_KEY]?.previewQuotaResetAfterglow) {
+          window[WINDOW_OVERLAY_KEY].previewQuotaResetAfterglow(kind);
+        }
+      } catch {}
+      capsulePreviewWidget.refs.triggerAfterglow?.(payload);
+    }
+
+    const afterglowLabelEl = h('span', {
+      className: 'form-label',
+      text: '额度重置《羽翼余晖》',
+    });
+    const afterglow5hBtn = h('button', {
+      type: 'button',
+      className: 'wm-afterglow-preview-btn',
+      text: '试看 5h 重置',
+      onClick: () => triggerWingAfterglowPreview('5h'),
+    });
+    const afterglowWeeklyBtn = h('button', {
+      type: 'button',
+      className: 'wm-afterglow-preview-btn is-weekly',
+      text: '试看周限重置',
+      onClick: () => triggerWingAfterglowPreview('weekly'),
+    });
+    const afterglowPreviewRow = h('div', { className: 'settings-inline-row' }, [
+      afterglowLabelEl,
+      h('div', { className: 'wm-afterglow-preview-group' }, [afterglow5hBtn, afterglowWeeklyBtn]),
+    ]);
+
     const mountSection = CollapsibleSection({
       collapsible: false,
       icon: 'dock',
@@ -387,6 +421,7 @@ export const SettingsStructureTab = defineComponent({
           cliCapsuleToggle.el,
         ]),
         h('div', { className: 'form-row' }, [capsuleSlotsLabelEl, topbarSlotsList.el]),
+        afterglowPreviewRow,
       ],
     });
 
