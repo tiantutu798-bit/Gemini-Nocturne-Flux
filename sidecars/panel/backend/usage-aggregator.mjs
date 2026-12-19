@@ -17,6 +17,7 @@ import {
 import { listCachedTrajectoryEntries, roundMetric } from './config.mjs';
 import { loadExternalDeepStatsCache } from './local-scanner.mjs';
 import {
+  classifyModelBillingChannel,
   computeStepCost,
   formatUpstreamModelId,
   isArgonModelIdentifier,
@@ -655,6 +656,14 @@ export function aggregateMultiWindowUsage({
             ? true
             : stepOwner === normalizedQuotaAccount;
       const mInfo = resolveStepModel(st);
+      const billingChannel = classifyModelBillingChannel({
+        rawModelKey: st.modelKey,
+        modelId: mInfo.modelId,
+        responseModel: st.responseModel,
+        displayLabel: mInfo.label || st.modelDisplayName,
+        stepBillingChannel: st.billingChannel,
+      });
+      const includeInOfficialPools = includeInQuotaPools && billingChannel === 'official';
       const inTok = safeTok(st.inputTokens);
       const cacheTok = safeTok(st.cacheReadTokens);
       const outTok = safeTok(st.outputTokens);
@@ -708,7 +717,7 @@ export function aggregateMultiWindowUsage({
         }
       }
 
-      if (includeInQuotaPools && poolCycleBuckets.size > 0 && tMs > 0 && tMs <= nowMs) {
+      if (includeInOfficialPools && poolCycleBuckets.size > 0 && tMs > 0 && tMs <= nowMs) {
         let cachedPool = poolByModel.get(mInfo);
         if (!cachedPool || cachedPool.key !== st.modelKey ||
             cachedPool.response !== st.responseModel || cachedPool.displayName !== st.modelDisplayName) {

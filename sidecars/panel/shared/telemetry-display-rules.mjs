@@ -252,3 +252,98 @@ export function scaleBucketsExact(buckets, keys, targetTotal) {
   }
   return out;
 }
+
+export const CONTEXT_ANCHOR_CHANNEL_KEYS = [
+  'systemTools',
+  'mcpTools',
+  'skills',
+  'systemPrompt',
+  'userRules',
+  'checkpoint',
+];
+
+export const CONTEXT_DYNAMIC_CHANNEL_KEYS = [
+  'userInput',
+  'assistant',
+  'toolResults',
+  'subagent',
+];
+
+const ALL_CONTEXT_CHANNEL_KEYS = [
+  ...CONTEXT_DYNAMIC_CHANNEL_KEYS,
+  ...CONTEXT_ANCHOR_CHANNEL_KEYS,
+];
+
+/**
+ * 判断单步模型 API 返回的计费输入（`inputTokens + cacheReadTokens`）是否具备完整的请求级上下文口径，
+ * 既放行多图/截图高估和历史思考剥离导致的 `< 0.5` 真实回执，又拦截漏传 `cacheReadTokens` 的残缺网关与微型测试桩。
+ */
+export function isReliableApiContextPrompt({
+  promptTokens,
+  cacheReadTokens = 0,
+  rawBreakdownTotal,
+  nonEvictableRawTotal = 0,
+  prevPromptTokens = 0,
+}) {
+  const prompt = Math.max(0, Number(promptTokens || 0));
+  const rawTotal = Math.max(0, Number(rawBreakdownTotal || 0));
+  if (prompt <= 0 || rawTotal <= 0) return false;
+  if (prompt >= rawTotal * 0.5) return true;
+
+  const cache = Math.max(0, Number(cacheReadTokens || 0));
+  const nonEvictRaw = Math.max(0, Number(nonEvictableRawTotal || 0));
+  const prevPrompt = Math.max(0, Number(prevPromptTokens || 0));
+
+  if (prompt < 1500 || prompt < rawTotal * 0.08) return false;
+  if (nonEvictRaw > 0 && prompt < nonEvictRaw * 0.45) return false;
+  if (cache > 0) return true;
+  if (prevPrompt > 0 && prompt < prevPrompt * 0.5) return false;
+  const uncachedMinRatio = nonEvictRaw > 0 ? 0.12 : 0.2;
+  return prompt >= rawTotal * uncachedMinRatio;
+}
+
+/**
+ * 将宿主发请求前的 10 通道本地预估对齐至云端回执的真实计费输入总和：
+ * 当多图/截图高估或历史思考剥离导致整体比例 `< 0.65` 时，先对不可淘汰的纯文本静态通道按正常分词比定锚，
+ * 再将虚高泡沫从动态历史通道中精确挤出。
+ */
+export function alignContextChannelsToPrompt(channels, targetPromptTokens, options = {}) {
+  const safeTarget = Math.max(0, Math.round(Number(targetPromptTokens || 0)));
+  let anchorRaw = 0;
+  let dynamicRaw = 0;
+  for (const k of CONTEXT_ANCHOR_CHANNEL_KEYS) {
+    anchorRaw += Math.max(0, Number(channels?.[k] || 0));
+  }
+  for (const k of CONTEXT_DYNAMIC_CHANNEL_KEYS) {
+    dynamicRaw += Math.max(0, Number(channels?.[k] || 0));
+  }
+  const rawTotal = anchorRaw + dynamicRaw;
+  if (safeTarget === 0 || rawTotal <= 0) {
+    return scaleBucketsExact(channels || {}, ALL_CONTEXT_CHANNEL_KEYS, 0);
+  }
+  const overallScale = safeTarget / rawTotal;
+  if (overallScale >= 0.65 || anchorRaw <= 0 || dynamicRaw <= 0) {
+    return scaleBucketsExact(channels, ALL_CONTEXT_CHANNEL_KEYS, safeTarget);
+  }
+  const prefScale = Number(options?.preferredStaticScale || 0);
+  const staticScale =
+    Number.isFinite(prefScale) && prefScale >= 0.55 && prefScale <= 1.05 ? prefScale : 0.72;
+  const desiredAnchor = Math.round(anchorRaw * staticScale);
+  const maxAnchorShare = dynamicRaw >= anchorRaw ? 0.85 : 0.92;
+  const cappedAnchor = Math.min(desiredAnchor, Math.round(safeTarget * maxAnchorShare));
+  const minProportionalAnchor = Math.round(anchorRaw * overallScale);
+  const anchorTarget = Math.max(minProportionalAnchor, Math.min(safeTarget, cappedAnchor));
+  if (anchorTarget <= 0 || anchorTarget >= safeTarget) {
+    return scaleBucketsExact(channels, ALL_CONTEXT_CHANNEL_KEYS, safeTarget);
+  }
+  const alignedAnchors = scaleBucketsExact(channels, CONTEXT_ANCHOR_CHANNEL_KEYS, anchorTarget);
+  const alignedDynamic = scaleBucketsExact(
+    channels,
+    CONTEXT_DYNAMIC_CHANNEL_KEYS,
+    safeTarget - anchorTarget
+  );
+  return {
+    ...alignedDynamic,
+    ...alignedAnchors,
+  };
+}

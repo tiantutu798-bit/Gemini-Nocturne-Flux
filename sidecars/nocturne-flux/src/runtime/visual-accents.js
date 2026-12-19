@@ -346,7 +346,7 @@ const rmNode = (n) => { try { n?.remove?.(); } catch {} };
 function mountVisualAccents(opts) {
 const o = opts && typeof opts === 'object' ? opts : {}, doc = o.doc || (typeof document !== 'undefined' ? document : null), win = o.root || (typeof window !== 'undefined' ? window : globalThis);
 const st = { status: 'active', bubbleStyle: CL, permTone: 'off', mountedIcons: 0 }, A_IC = ATTR_OWNED_ICON, A_OG = ATTR_ORIG_SVG, A_PR = ATTR_PRESET, A_VS = ATTR_VA_SELECTED;
-let unsub = null, rootObs = null, scanT = 0, selfMut = !1, lastCssSig = '', lastCfg = o.config && typeof o.config === 'object' ? o.config : {};
+let unsub = null, rootObs = null, scanT = 0, selfMut = !1, popBound = !1, lastCssSig = '', lastCfg = o.config && typeof o.config === 'object' ? o.config : {};
 function readActiveOpticalOpts() {
 const h = doc?.documentElement || null, g = (a, k, f) => lowStr(ga(h, `data-ag-cs-${a}`) || lastCfg?.[k] || f), tA = lowStr(ga(h, ROOT_ATTR_FILTER[0]));
 const theme = tA === 'light' || tA === 'dark' ? tA : (/(?:^|\s)(?:theme-light|light-theme|light)(?:\s|$)/.test(isStr(doc?.body?.className) ? doc.body.className : '') || lowStr(lastCfg?.themeOverride) === 'light' ? 'light' : 'dark');
@@ -423,6 +423,7 @@ if (scanT && isFn(scanT.unref)) scanT.unref();
 }
 function detachBus() {
 if (unsub) { try { unsub(); } catch {} unsub = null; }
+if (popBound) { try { win?.removeEventListener?.('popstate', scheduleScan); } catch {} popBound = !1; }
 if (scanT) { clearTimeout(scanT); scanT = 0; }
 }
 const isPermAnc = (nd) => { for (let c = nd, n = 0; c && n < 6; c = c.parentElement || c.parentNode, n++) if (c.nodeType === 1 && isPermTid(ga(c, TI))) return !0; return !1; };
@@ -464,7 +465,8 @@ unsub = bus.subscribe('visual-accents', (recs) => {
 if (selfMut || isGone() || !duoOn()) return;
 if (Array.isArray(recs) && recs.length && !recs.some(isRel)) return;
 scheduleScan();
-}, { doc, win, priority: 'low', throttleMs: 80, filter: isRel, observeOptions: { childList: !0, subtree: !0, attributes: !0, attributeFilter: ['data-ag-perm-selected', 'aria-checked', 'aria-selected', 'data-selected', 'aria-expanded', TI] } });
+}, { doc, win, priority: 'low', throttleMs: 80, filter: isRel, observeOptions: { childList: !0, subtree: !0, attributes: !0, attributeFilter: ['data-ag-perm-selected', 'aria-checked', 'aria-selected', 'data-selected', 'aria-expanded', 'aria-label', A_OG, TI] } });
+if (!popBound && isFn(win?.addEventListener)) { try { win.addEventListener('popstate', scheduleScan); popBound = !0; } catch {} }
 }
 function destroy() {
 if (isGone()) return;

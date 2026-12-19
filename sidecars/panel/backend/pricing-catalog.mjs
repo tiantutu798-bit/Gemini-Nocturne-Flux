@@ -305,10 +305,16 @@ export function sanitizeCatalogPayload(raw) {
           phases = cleanedPhases;
         }
       }
+      const hasValidImageOutput =
+        typeof v.imageOutput === 'number' &&
+        Number.isFinite(v.imageOutput) &&
+        v.imageOutput > 0 &&
+        v.imageOutput <= 10000;
       pricing[key] = {
         input: v.input,
         cache: v.cache,
         output: v.output,
+        ...(hasValidImageOutput ? { imageOutput: v.imageOutput } : {}),
         short: String(v.short).trim(),
         family: normalizeModelFamily(v.family),
         ...(phases ? { phases } : {}),

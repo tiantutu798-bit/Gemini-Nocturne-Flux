@@ -51,14 +51,64 @@ function inferFamilyFromProviderOrKey(rawModelKey = '', modelId = '', apiProvide
     combined.includes('CARBON') ||
     combined.includes('ARGON') ||
     combined.includes('HYDROGEN') ||
+    combined.includes('HELIUM') ||
     combined.includes('ORCHESTRATOR') ||
     combined.includes('HELIX') ||
     combined.includes('FLASH') ||
+    combined.includes('NANO-BANANA') ||
+    combined.includes('NANO BANANA') ||
     combined.includes('GOOGLE')
   ) {
     return 'Gemini';
   }
   return 'Other';
+}
+
+const MP_NON_OFFICIAL_THIRD_PARTY_RE =
+  /\b(?:DEEPSEEK|QWEN|KIMI|MOONSHOT|GROK|XAI|LLAMA|MISTRAL|CODESTRAL|PIXTRAL|GLM|CHATGLM|ZHIPU|MINIMAX|DOUBAO|HUNYUAN|BAICHUAN|ERNIE|COHERE|COMMAND-R|NEMOTRON|OLLAMA|VLLM|LMSTUDIO)\b/i;
+
+const MP_EFFORT_SUFFIX_RE =
+  /\s*\((?:Max|Extra\s+High|XHigh|High|Medium|Low|Thinking|Extra\s+Low|Tiered|Preview|Fast)\)\s*$/i;
+
+/**
+ * 判定单步或模型是否属于外部计费通道（非 Antigravity 官方订阅额度池，如 BYOK / Gemini API / Vertex AI / 第三方外部订阅）。
+ * 绝不把官方内部 Vertex 转发（`API_PROVIDER_ANTHROPIC_VERTEX` / `API_PROVIDER_OPENAI_VERTEX`）误判为外部通道。
+ *
+ * @param {{ rawModelKey?: string, modelId?: string, responseModel?: string, displayLabel?: string, stepBillingChannel?: string }} params
+ * @returns {'official'|'external_custom'|'gemini_api'|'vertex_ai'}
+ */
+export function classifyModelBillingChannel({
+  rawModelKey = '',
+  modelId = '',
+  responseModel = '',
+  displayLabel = '',
+  stepBillingChannel = '',
+} = {}) {
+  const existing = String(stepBillingChannel || '').trim().toLowerCase();
+  if (existing && existing !== 'official') return existing;
+  const label = String(displayLabel || '').trim();
+  const sepIdx = label.indexOf(' · ');
+  if (sepIdx > 0) {
+    const tail = label.slice(sepIdx + 3).replace(MP_EFFORT_SUFFIX_RE, '').trim();
+    if (/aiplatform\.googleapis\.com|\bvertex(?:\s*ai)?\b/i.test(tail)) return 'vertex_ai';
+    if (/generativelanguage\.googleapis\.com|\bgemini\s*api\b|\bai\s*studio\b/i.test(tail)) return 'gemini_api';
+    if (tail) return 'external_custom';
+  }
+  const cands = [rawModelKey, modelId, responseModel];
+  for (const c of cands) {
+    const s = String(c || '').trim();
+    if (!s) continue;
+    if (/^(?:models\/)?(?:agy-ext-|custom-)/i.test(s)) return 'external_custom';
+    if (/_BYOK\b/i.test(s)) {
+      return /OPEN_ROUTER|CLAUDE|ANTHROPIC|OPENAI|GPT/i.test(s) ? 'external_custom' : 'gemini_api';
+    }
+    if (/LLAMA_WITH_SPECIAL/i.test(s)) return 'external_custom';
+  }
+  const combined = `${rawModelKey} ${modelId} ${responseModel} ${label}`;
+  if (MP_NON_OFFICIAL_THIRD_PARTY_RE.test(combined) && !/\b(?:gemini|claude|gpt-oss)\b/i.test(combined)) {
+    return 'external_custom';
+  }
+  return 'official';
 }
 
 /**
@@ -128,18 +178,21 @@ export function getBaseModelLabel(label = '') {
   return (
     String(label || '')
       .replace(/\bFlash-Lite\b/gi, 'Flash Lite')
-      .replace(/\s*\((?:Max|XHigh|High|Medium|Low|Thinking|Extra Low|Tiered|Preview)\)\s*$/i, '')
+      .replace(MP_EFFORT_SUFFIX_RE, '')
       .trim() || String(label || 'Unknown Model')
   );
 }
 
 const SLUG_TIER_LABELS = {
+  max: 'Max',
   xhigh: 'XHigh',
+  'extra-high': 'XHigh',
   high: 'High',
   medium: 'Medium',
   low: 'Low',
   'extra-low': 'Extra Low',
   tiered: 'Tiered',
+  preview: 'Preview',
 };
 
 /**
@@ -162,8 +215,14 @@ export function formatGenericModelSlug(slug = '') {
   if (/^gemini-pro-(?:default|agent|b)$/i.test(s)) return 'Gemini 3.1 Pro';
   if (/^gemini-pro-orchestrator-neon$/i.test(s)) return 'Orchestrator (Neon)';
   if (/^gemini-pro-orchestrator-g1-pro$/i.test(s)) return 'Orchestrator (G1 Pro)';
+  const nanoBananaMatch = s.match(/^(?:gemini-)?nano-banana-(\d+(?:\.\d+)?)(?:-(preview))?$/i);
+  if (nanoBananaMatch) {
+    const ver = nanoBananaMatch[1];
+    const prev = nanoBananaMatch[2] ? ' (Preview)' : '';
+    return `Gemini Nano Banana ${ver}${prev}`;
+  }
   const m = s.match(
-    /^gemini-(\d+(?:\.\d+)?)-(pro|flash|argon|carbon|neon|hydrogen|helix)(?:-(lite))?(?:-(xhigh|high|medium|low|extra-low|tiered|preview))?$/i
+    /^gemini-(\d+(?:\.\d+)?)-(pro|flash|argon|carbon|neon|hydrogen|helium|helix)(?:-(lite))?(?:-(max|xhigh|high|medium|low|extra-low|tiered|preview))?$/i
   );
   if (m) {
     const ver = m[1];
@@ -173,14 +232,21 @@ export function formatGenericModelSlug(slug = '') {
     const tierSuffix = SLUG_TIER_LABELS[suffixKey] ? ` (${SLUG_TIER_LABELS[suffixKey]})` : '';
     return `Gemini ${ver} ${tier}${lite}${tierSuffix}`;
   }
-  const codenameMatch = s.match(/^gemini-(hydrogen|helix)$/i);
+  const codenameMatch = s.match(
+    /^gemini-(argon|carbon|neon|hydrogen|helium|helix)(?:-(max|xhigh|high|medium|low|extra-low|tiered|preview))?$/i
+  );
   if (codenameMatch) {
     const codename =
       codenameMatch[1].charAt(0).toUpperCase() + codenameMatch[1].slice(1).toLowerCase();
-    return `Gemini ${codename}`;
+    const suffixKey = codenameMatch[2] ? codenameMatch[2].toLowerCase() : '';
+    const tierSuffix = SLUG_TIER_LABELS[suffixKey] ? ` (${SLUG_TIER_LABELS[suffixKey]})` : '';
+    return `Gemini ${codename}${tierSuffix}`;
   }
   if (/^gemini-flash-worker-agy$/i.test(s)) {
     return 'Orchestrator Worker (Hydrogen)';
+  }
+  if (/^gemini-(?:4-)?neon-worker-agy$/i.test(s)) {
+    return 'Orchestrator Worker (Neon)';
   }
   return '';
 }
@@ -503,15 +569,31 @@ export function formatUpstreamModelId(rawUpstream = '', mInfo = null) {
   if (isCarbonModelIdentifier(mInfo?.rawModel, mInfo?.modelId, mInfo?.label, s)) {
     return `${s} (carbon-4)`;
   }
+  if (/\bopus(?:[\s_-]*5[.-]5)\b/i.test(metaText)) {
+    return `${s} (opus-5.5)`;
+  }
   return s;
+}
+
+export function resolveEffectiveOutputRate(pricing, step) {
+  if (!pricing || typeof pricing !== 'object') return null;
+  if (
+    step?.isImageGenStep &&
+    typeof pricing.imageOutput === 'number' &&
+    Number.isFinite(pricing.imageOutput) &&
+    pricing.imageOutput > 0
+  ) {
+    return pricing.imageOutput;
+  }
+  return pricing.output;
 }
 
 /**
  * 计算单个步骤的 API 等效美元成本；若模型未定价（`pricing === null`）则返回 `null`。
- * 对负数、NaN 或非有限数值统一安全钳制为 0。
+ * 对负数、NaN 或非有限数值统一安全钳制为 0；生图步骤优先使用 `imageOutput` 单价。
  *
- * @param {{ inputTokens: number, cacheReadTokens: number, outputTokens: number }} step
- * @param {{ input: number, cache: number, output: number } | null} pricing
+ * @param {{ inputTokens: number, cacheReadTokens: number, outputTokens: number, isImageGenStep?: boolean }} step
+ * @param {{ input: number, cache: number, output: number, imageOutput?: number } | null} pricing
  * @returns {number|null}
  */
 export function computeStepCost(step, pricing) {
@@ -525,8 +607,9 @@ export function computeStepCost(step, pricing) {
     const n = Number(v);
     return Number.isFinite(n) && n > 0 ? n : 0;
   };
+  const outRate = resolveEffectiveOutputRate(effectivePricing, step);
   const inCost = (safeTok(step?.inputTokens) / 1_000_000) * effectivePricing.input;
   const cacheCost = (safeTok(step?.cacheReadTokens) / 1_000_000) * effectivePricing.cache;
-  const outCost = (safeTok(step?.outputTokens) / 1_000_000) * effectivePricing.output;
+  const outCost = (safeTok(step?.outputTokens) / 1_000_000) * outRate;
   return inCost + cacheCost + outCost;
 }

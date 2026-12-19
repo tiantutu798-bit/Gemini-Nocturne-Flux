@@ -38,6 +38,7 @@ const BACKEND_MODULE_FILES = [
   '../backend/quota-pools.mjs',
   '../backend/local-scanner.mjs',
   '../backend/usage-aggregator.mjs',
+  '../backend/turn-quota-ledger.mjs',
   '../backend/telemetry-builder.mjs',
   '../backend/desktop-launcher-config.mjs',
   '../backend/window-bridge.mjs',

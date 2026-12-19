@@ -642,3 +642,4 @@ html[data-ag-cs-theme="dark"] #ag-cs-settings-sec{& [data-ag-cs-hi-warn="1"]{col
 [data-testid="conversation-view"]>div.self-stretch.min-h-0{flex:1 1 0%!important;min-height:0!important;overflow:hidden!important}
 [data-tiling-pane="top"]{overflow:hidden!important}
 [data-ag-cs-comp-overflow="1"]{max-height:min(58vh,calc(100% - 96px))!important;overflow-y:auto!important;overscroll-behavior-y:contain!important}
+html[data-ag-cs-style] .group\/headerbtn:hover [data-testid="sidecar-workspace-overlay"]{background-color:var(--sidebar)!important;background-image:linear-gradient(var(--sidebar-muted),var(--sidebar-muted))!important}

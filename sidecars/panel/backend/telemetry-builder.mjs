@@ -10,7 +10,12 @@
  */
 
 import { isDeepStrictEqual } from 'node:util';
-import { scaleBucketsExact } from '../shared/telemetry-display-rules.mjs';
+import {
+  CONTEXT_ANCHOR_CHANNEL_KEYS,
+  alignContextChannelsToPrompt,
+  isReliableApiContextPrompt,
+  scaleBucketsExact,
+} from '../shared/telemetry-display-rules.mjs';
 import {
   extractLiveActivity,
   parseIsoMs,
@@ -35,14 +40,17 @@ import { enumerateAndSyncConversations } from './local-scanner.mjs';
 import { ensureLsEndpointDiscovered } from './ls-discovery.mjs';
 import { callLsRpc, getContextModelCatalog, getOfficialQuotaSummary } from './ls-rpc.mjs';
 import {
+  classifyModelBillingChannel,
   computeStepCost,
   createStepModelResolver,
   formatUpstreamModelId,
   isArgonModelIdentifier,
   isCarbonModelIdentifier,
+  resolveEffectiveOutputRate,
 } from './model-pricing.mjs';
 import { getCloudStatus, getPricingPhaseEpoch, pricingCatalogRevision } from './pricing-catalog.mjs';
 import { buildOfficialQuotaPools } from './quota-pools.mjs';
+import { getDefaultTurnQuotaLedger } from './turn-quota-ledger.mjs';
 import { getDefaultWindowBridgeStatus } from './window-bridge.mjs';
 import {
   aggregateMultiWindowUsage,
@@ -167,7 +175,16 @@ function enrichActiveConversationSteps(
     const cacheCostUsd = mInfo.pricing
       ? (st.cacheReadTokens / 1_000_000) * mInfo.pricing.cache
       : null;
-    const outCostUsd = mInfo.pricing ? (st.outputTokens / 1_000_000) * mInfo.pricing.output : null;
+    const outRate = mInfo.pricing ? resolveEffectiveOutputRate(mInfo.pricing, st) : null;
+    const outCostUsd =
+      mInfo.pricing && outRate !== null ? (st.outputTokens / 1_000_000) * outRate : null;
+    const billingChannel = classifyModelBillingChannel({
+      rawModelKey: st.modelKey,
+      modelId: mInfo.modelId,
+      responseModel: st.responseModel,
+      displayLabel: mInfo.label || st.modelDisplayName,
+      stepBillingChannel: st.billingChannel,
+    });
     const resolvedResponseModel =
       st.responseModel ||
       (st.modelKey && st.modelKey !== 'unknown'
@@ -199,6 +216,7 @@ function enrichActiveConversationSteps(
       modelLabel: st.isCompactionStep ? `${mInfo.label} [自动压缩]` : mInfo.label,
       modelShort: st.isCompactionStep ? `${mInfo.shortName}·压缩` : mInfo.shortName,
       family: mInfo.family,
+      billingChannel,
       tokPerSec: roundMetric(tokPerSec),
       selectedSpeedReason: metric.reason,
       ttftSec: st.nativeTtftSec,
@@ -376,9 +394,20 @@ function extractActiveContextTelemetry(
       const bdPromptTokens =
         Number(bdStep?.inputTokens || 0) + Number(bdStep?.cacheReadTokens || 0);
       const bdOutTokens = resolveStepOutputTokens(bdStep);
-      // 仅当模型 API 返回了完整的请求级输入（排除省略 cacheReadTokens 的残缺网关或极小合成桩数据）时对齐至真实分词口径
-      if (bdPromptTokens >= rawBreakdownTotal * 0.5) {
-        channels = scaleBucketsExact(channels, CONTEXT_CHANNEL_KEYS, bdPromptTokens);
+      const bdNonEvictRaw = CONTEXT_ANCHOR_CHANNEL_KEYS.reduce(
+        (sum, k) => sum + Math.max(0, Number(channels[k] || 0)),
+        0
+      );
+      // 放行多图高估与历史思考剥离导致的 < 0.5 真实回执，同时继续拦截残缺网关与微型测试桩
+      if (
+        isReliableApiContextPrompt({
+          promptTokens: bdPromptTokens,
+          cacheReadTokens: bdStep?.cacheReadTokens,
+          rawBreakdownTotal,
+          nonEvictableRawTotal: bdNonEvictRaw,
+        })
+      ) {
+        channels = alignContextChannelsToPrompt(channels, bdPromptTokens);
         channels.assistant += bdOutTokens;
         let runningTotal = bdPromptTokens + bdOutTokens;
 
@@ -388,7 +417,14 @@ function extractActiveContextTelemetry(
           const mPrompt =
             Number(stepM.inputTokens || 0) + Number(stepM.cacheReadTokens || 0);
           const mOut = resolveStepOutputTokens(stepM);
-          if (mPrompt >= runningTotal * 0.5) {
+          if (
+            isReliableApiContextPrompt({
+              promptTokens: mPrompt,
+              cacheReadTokens: stepM?.cacheReadTokens,
+              rawBreakdownTotal: runningTotal,
+              prevPromptTokens: runningTotal,
+            })
+          ) {
             if (mPrompt > runningTotal) {
               const delta = mPrompt - runningTotal;
               if (enrichedActiveSteps[m - 1]?.hasToolCalls) {
@@ -397,7 +433,7 @@ function extractActiveContextTelemetry(
                 channels.userInput += delta;
               }
             } else if (mPrompt < runningTotal) {
-              channels = scaleBucketsExact(channels, CONTEXT_CHANNEL_KEYS, mPrompt);
+              channels = alignContextChannelsToPrompt(channels, mPrompt);
             }
             channels.assistant += mOut;
             runningTotal = mPrompt + mOut;
@@ -420,8 +456,20 @@ function extractActiveContextTelemetry(
       const preRawTotal = CONTEXT_CHANNEL_KEYS.reduce((sum, k) => sum + preChannels[k], 0);
       const prePromptTokens =
         Number(preStep.inputTokens || 0) + Number(preStep.cacheReadTokens || 0);
-      if (preRawTotal > 0 && prePromptTokens >= preRawTotal * 0.5) {
-        preChannels = scaleBucketsExact(preChannels, CONTEXT_CHANNEL_KEYS, prePromptTokens);
+      const preNonEvictRaw = CONTEXT_ANCHOR_CHANNEL_KEYS.reduce(
+        (sum, k) => sum + Math.max(0, Number(preChannels[k] || 0)),
+        0
+      );
+      if (
+        preRawTotal > 0 &&
+        isReliableApiContextPrompt({
+          promptTokens: prePromptTokens,
+          cacheReadTokens: preStep?.cacheReadTokens,
+          rawBreakdownTotal: preRawTotal,
+          nonEvictableRawTotal: preNonEvictRaw,
+        })
+      ) {
+        preChannels = alignContextChannelsToPrompt(preChannels, prePromptTokens);
       }
       channels.systemTools = preChannels.systemTools;
       channels.mcpTools = preChannels.mcpTools;
@@ -1233,6 +1281,55 @@ export async function buildTelemetryPayloadInternal(
     poolObj.cycleWeekly = pStats?.cycleWeekly || emptyCycleSummary();
   }
 
+  // 5.5 观测官方实时配额并更新每轮实测扣减账本与在线差分斜率校准表
+  const turnQuotaLedger = getDefaultTurnQuotaLedger();
+  const activeTurnPoolCosts = new Map();
+  const hasDedicatedCarbon = quotaPoolsMap.has('Carbon');
+  const hasDedicatedArgon = quotaPoolsMap.has('Argon');
+  const ledgerSourceSteps = Array.isArray(aggregatedTelemetry?.recentSteps)
+    ? aggregatedTelemetry.recentSteps
+    : Array.isArray(mainUnit?.recentSteps)
+      ? mainUnit.recentSteps
+      : [];
+  for (const st of ledgerSourceSteps) {
+    if (!st || typeof st !== 'object') continue;
+    if (st.billingChannel && st.billingChannel !== 'official') continue;
+    const tIdx = Number(st.rootTurnIndex ?? st.turnIndex ?? 0);
+    if (!(tIdx > 0)) continue;
+    const costVal = Number(st.costUsd);
+    if (!Number.isFinite(costVal) || costVal <= 0) continue;
+    const ids = [st.modelKey, st.responseModel, st.baseModelUpstream, st.baseModelLabel, st.modelLabel];
+    let pKey = 'Gemini';
+    if (hasDedicatedCarbon && isCarbonModelIdentifier(...ids)) pKey = 'Carbon';
+    else if (hasDedicatedArgon && isArgonModelIdentifier(...ids)) pKey = 'Argon';
+    else if (st.family === 'Claude' || st.family === 'GPT' || st.family === 'Other') pKey = 'Claude & GPT';
+    let byPool = activeTurnPoolCosts.get(tIdx);
+    if (!byPool) {
+      byPool = {};
+      activeTurnPoolCosts.set(tIdx, byPool);
+    }
+    byPool[pKey] = (byPool[pKey] || 0) + costVal;
+  }
+  try {
+    turnQuotaLedger.observe({
+      accountName: accountScope || '',
+      quotaPoolsMap,
+      hasOfficialData: Boolean(officialQuotaInfo?.data),
+      isQuotaStale: Boolean(officialQuotaInfo?.isStale),
+      activeCascadeId: activeCascadeId || '',
+      activeTurnPoolCosts,
+      activeConvRunning: Boolean(activeConvSummary?.isRunning || mainUnit?.isRunning),
+      nowMs: Date.now(),
+    });
+  } catch {
+    // 账本观测异常绝不阻断主遥测响应
+  }
+  const quotaCalibration = turnQuotaLedger.getPoolCalibration(accountScope || '');
+  const activeTurnQuotaLedger = turnQuotaLedger.getConversationTurnLedger(
+    accountScope || '',
+    activeCascadeId || ''
+  );
+
   // 6. 组装当前活跃配额池与每周限额视图数据
   const familyPoolQuota = quotaPoolsMap.get(activePoolKey);
   const activePoolLabel = familyPoolQuota?.poolLabel || activePoolKey;
@@ -1664,6 +1761,7 @@ export async function buildTelemetryPayloadInternal(
         latestEnriched?.modelUpstream || latestEnriched?.modelShort || '模型未知',
       context,
       recentSteps: mainUnit.recentSteps,
+      turnQuotaLedger: activeTurnQuotaLedger,
       modelBreakdown: mainModelBreakdown,
       agents: allAgents,
       aggregated: aggregatedTelemetry,
@@ -1697,6 +1795,7 @@ export async function buildTelemetryPayloadInternal(
         const order = { Gemini: 0, Argon: 1, Carbon: 2, 'Claude & GPT': 3 };
         return (order[a.family] ?? 99) - (order[b.family] ?? 99);
       }),
+      calibration: quotaCalibration,
       weekly: {
         isOfficial: useOfficialWeekly,
         poolFamily: activePoolKey,

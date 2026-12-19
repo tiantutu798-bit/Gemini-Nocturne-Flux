@@ -160,4 +160,18 @@ test('10. CLI 入口 inject.js / remove.js / tools/install.cjs 均无语法错�
   }
 });
 
-console.log(`\nSummary: ${passed}/10 tests passed.`);
+test('11. Antigravity 2.40-2.42 兼容补丁完整就位（顶部按钮区分、WebGL2 池化保护、侧栏遮罩）', () => {
+  const enhancer = fs.readFileSync(path.join(ROOT, 'host-workbench-enhancer.js'), 'utf8');
+  const uiRt = fs.readFileSync(path.join(ROOT, 'ui-runtime.js'), 'utf8');
+  const prismCore = fs.readFileSync(path.join(ROOT, 'crystal-prism-core.js'), 'utf8');
+  const orchPanel = fs.readFileSync(path.join(ROOT, 'src', 'runtime', 'orch-crystal-panel.js'), 'utf8');
+  const css = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
+  assert.ok(enhancer.includes('function isScrollTopBtn('), 'enhancer missing isScrollTopBtn');
+  assert.ok(uiRt.includes('const isScrollTopBtn ='), 'ui-runtime missing isScrollTopBtn');
+  assert.ok(uiRt.includes('seenAddedNodes'), 'ui-runtime missing MutationObserver batch dedup');
+  assert.ok(prismCore.includes('isContextLost:'), 'crystal-prism-core missing isContextLost guard');
+  assert.ok(orchPanel.includes('parkCrystalMount') && orchPanel.includes('getPooledCanvas'), 'orch-crystal-panel missing canvas pooling');
+  assert.ok(css.includes('[data-testid="sidecar-workspace-overlay"]'), 'style.css missing 2.40.1 automation overlay mask');
+});
+
+console.log(`\nSummary: ${passed}/11 tests passed.`);

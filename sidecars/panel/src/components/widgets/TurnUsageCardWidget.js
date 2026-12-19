@@ -258,6 +258,11 @@ export function classifyTurnModelRoleAndPool(step, quotas = null) {
     roleBadgeClass = 'role-exec';
   }
 
+  const billingChannel = String(step?.billingChannel || '').trim().toLowerCase();
+  if (billingChannel && billingChannel !== 'official') {
+    return { roleKey, roleBadgeClass, poolFamily: 'External' };
+  }
+
   const pools = Array.isArray(quotas?.pools) ? quotas.pools : [];
   const hasExplicitPools = pools.length > 0;
   const getPoolIdentityText = (p) =>
@@ -319,7 +324,21 @@ function estimateCycleDropPct(
 ) {
   const cost = Math.max(0, Number(turnCostUsd || 0));
   const tokens = Math.max(0, Number(turnTokens || 0));
-  if (cost <= 0 && tokens <= 0) return 0;
+  if (cost <= 0 && tokens <= 0) return { dropPct: 0, source: 'estimated', ratePctPerUsd: null };
+
+  // Priority 1: 单轮官方实测差分锁定值（不受后续对话漂移、外部消耗或预占基线污染）
+  const observedEntry = cycleCtx?.observedEntry;
+  if (
+    observedEntry &&
+    Number.isFinite(Number(observedEntry.dropPct)) &&
+    Number(observedEntry.dropPct) > 0
+  ) {
+    return {
+      dropPct: Math.min(100, Math.max(0, Number(observedEntry.dropPct))),
+      source: 'observed',
+      ratePctPerUsd: cost > 0 ? Number(observedEntry.dropPct) / cost : null,
+    };
+  }
 
   const rawRem = poolObj?.[remPctField] ?? poolObj?.remainingPct;
   const rawUsed =
@@ -329,13 +348,6 @@ function estimateCycleDropPct(
       : null);
   const usedPct =
     rawUsed != null && Number.isFinite(Number(rawUsed)) ? Math.max(0, Number(rawUsed)) : 0;
-
-  const cycleUsage =
-    poolObj?.[cycleKey] ||
-    (cycleKey === 'cycleWeekly' ? poolObj?.cycle7d : null) ||
-    null;
-  const cycleCost = Math.max(0, Number(cycleUsage?.costUsd || 0));
-  const cycleTokens = Math.max(0, Number(cycleUsage?.tokens || 0));
 
   const resetTimeIso = cycleCtx?.resetTimeIso || '';
   const windowDurationMs = Number(cycleCtx?.windowDurationMs || 0);
@@ -351,21 +363,72 @@ function estimateCycleDropPct(
     turnMaxCreatedAtMs < cycleStartMs - 60_000
   );
 
+  // Priority 2: 后端在线差分学习到的中位边际扣减率（天然抵消外部设备/切账号/预占常数基线）
+  const calibratedRate = Number(cycleCtx?.calibratedRatePctPerUsd || 0);
+  if (Number.isFinite(calibratedRate) && calibratedRate > 0 && cost > 0) {
+    const calDrop = calibratedRate * cost;
+    return {
+      dropPct: inCurrentCycle && usedPct > 0 ? Math.min(usedPct, calDrop) : Math.min(100, calDrop),
+      source: 'calibrated',
+      ratePctPerUsd: calibratedRate,
+    };
+  }
+
+  const cycleUsage =
+    poolObj?.[cycleKey] ||
+    (cycleKey === 'cycleWeekly' ? poolObj?.cycle7d : null) ||
+    null;
+  const cycleCost = Math.max(0, Number(cycleUsage?.costUsd || 0));
+  const cycleTokens = Math.max(0, Number(cycleUsage?.tokens || 0));
+
+  // Priority 3: 同周期比例估算（带物理倒挂护栏：若周限隐含斜率异常高于 5h 实测斜率，防止外部周消耗污染）
   if (inCurrentCycle && usedPct >= 0.5 && cycleCost > 0.001 && cost > 0) {
-    const rawDrop = usedPct * (cost / cycleCost);
-    return Math.min(usedPct, rawDrop);
+    let impliedRate = usedPct / cycleCost;
+    const maxAllowedRate = Number(cycleCtx?.maxImpliedRatePctPerUsd || 0);
+    if (maxAllowedRate > 0 && impliedRate > maxAllowedRate) {
+      impliedRate = maxAllowedRate;
+    }
+    const rawDrop = impliedRate * cost;
+    return {
+      dropPct: Math.min(usedPct, rawDrop),
+      source: 'estimated',
+      ratePctPerUsd: impliedRate,
+    };
   }
   if (inCurrentCycle && usedPct >= 0.5 && cycleTokens > 1000 && tokens > 0) {
     const rawDrop = usedPct * (tokens / cycleTokens);
-    return Math.min(usedPct, rawDrop);
+    return {
+      dropPct: Math.min(usedPct, rawDrop),
+      source: 'estimated',
+      ratePctPerUsd: null,
+    };
   }
   if (cost > 0 && fallbackBudgetUsd > 0) {
-    return (cost / fallbackBudgetUsd) * 100;
+    return {
+      dropPct: (cost / fallbackBudgetUsd) * 100,
+      source: 'fallback',
+      ratePctPerUsd: 100 / fallbackBudgetUsd,
+    };
   }
   if (tokens > 0 && fallbackBudgetTokens > 0) {
-    return (tokens / fallbackBudgetTokens) * 100;
+    return {
+      dropPct: (tokens / fallbackBudgetTokens) * 100,
+      source: 'fallback',
+      ratePctPerUsd: null,
+    };
   }
-  return 0;
+  return { dropPct: 0, source: 'estimated', ratePctPerUsd: null };
+}
+
+function buildDropTooltip(tag, dropRes, costUsd) {
+  const costText = costUsd > 0 ? `$${costUsd.toFixed(costUsd < 0.01 ? 4 : 2)}` : '';
+  if (dropRes.source === 'observed') {
+    return `${tag} 官方实测扣减 -${dropRes.dropPct.toFixed(2)}%${costText ? `（本轮 ${costText}）` : ''}`;
+  }
+  if (dropRes.source === 'calibrated' && dropRes.ratePctPerUsd > 0) {
+    return `${tag} 按在线实测费率 ${dropRes.ratePctPerUsd.toFixed(2)}%/USD 核算${costText ? `（本轮 ${costText}）` : ''}`;
+  }
+  return `${tag} 按当前周期估算${costText ? `（本轮 ${costText}）` : ''}`;
 }
 
 function formatDropPctText(tag, dropPct) {
@@ -378,73 +441,97 @@ function formatDropPctText(tag, dropPct) {
 }
 
 /**
- * 计算本轮在各额度池上的扣减百分比明细（按 G5h | G周 | C5h | C周 | A周 顺序输出）。
+ * 计算本轮在各额度池上的扣减百分比明细（按 G5h | G周 | C5h | C周 | A周 | Ca周 顺序输出）。
+ * 优先采用后端官方实测锁定值与在线差分学习斜率，其次回退到带倒挂护栏的周期估算。
  *
  * @param {Record<string, { calls: number, tokens: number, costUsd: number }>} poolStats
  * @param {object|null|undefined} quotas
  * @param {number} [turnMaxCreatedAtMs=0]
- * @returns {Array<{ tag: string, dropPct: number, text: string }>}
+ * @param {Record<string, { dropPct: number, source?: string }>|null} [turnObservedDrops=null]
+ * @returns {Array<{ tag: string, dropPct: number, text: string, source: string, tooltip: string }>}
  */
-export function computeTurnQuotaDeductions(poolStats, quotas = null, turnMaxCreatedAtMs = 0) {
+export function computeTurnQuotaDeductions(
+  poolStats,
+  quotas = null,
+  turnMaxCreatedAtMs = 0,
+  turnObservedDrops = null
+) {
   const pools = Array.isArray(quotas?.pools) ? quotas.pools : [];
-  const geminiPool = findQuotaPool(pools, /^(?!.*\bargon\b).*\bgemini\b/i);
+  const calibration = quotas?.calibration && typeof quotas.calibration === 'object' ? quotas.calibration : {};
+  const geminiPool = findQuotaPool(pools, /^(?!.*\bargon\b)(?!.*\bcarbon\b).*\bgemini\b/i) || findQuotaPool(pools, /^(?!.*\bargon\b).*\bgemini\b/i);
   const claudePool = findQuotaPool(pools, /\b(?:claude|gpt)\b/i);
   const argonPool = findQuotaPool(pools, /\bargon\b/i);
+  const carbonPool = findQuotaPool(pools, /\bcarbon\b/i);
 
   const gStat = poolStats.Gemini || { calls: 0, tokens: 0, costUsd: 0 };
   const aStat = poolStats.Argon || { calls: 0, tokens: 0, costUsd: 0 };
   const cStat = poolStats.Claude || { calls: 0, tokens: 0, costUsd: 0 };
+  const caStat = poolStats.Carbon || { calls: 0, tokens: 0, costUsd: 0 };
 
   const out = [];
 
   // Gemini 5h 与周限池 (G5h / G周)：仅当本轮实际调用了 Gemini 池模型时才计算并显示
   if (gStat.calls > 0) {
-    const dropG5h = estimateCycleDropPct(
+    const gCal = calibration.Gemini || null;
+    const dropG5hRes = estimateCycleDropPct(
       gStat.costUsd,
       gStat.tokens,
       geminiPool,
       'cycle5h',
       'usedPct',
       'remainingPct',
-      25.0,
-      60_000_000,
+      30.0,
+      70_000_000,
       {
         resetTimeIso: geminiPool?.resetTime || '',
         windowDurationMs: FIVE_HOURS_MS,
         turnMaxCreatedAtMs,
+        observedEntry: turnObservedDrops?.G5h || null,
+        calibratedRatePctPerUsd: gCal?.rate5hPerUsd || null,
       }
     );
     out.push({
       tag: 'G5h',
-      dropPct: dropG5h,
-      text: formatDropPctText('G5h', dropG5h),
+      dropPct: dropG5hRes.dropPct,
+      source: dropG5hRes.source,
+      tooltip: buildDropTooltip('G5h', dropG5hRes, gStat.costUsd),
+      text: formatDropPctText('G5h', dropG5hRes.dropPct),
     });
 
-    const dropGWk = estimateCycleDropPct(
+    // 周限隐含斜率物理上不可能高于同池 5h 斜率；若出现倒挂说明周限混入了大量外部历史消耗
+    const maxGWeeklyRate =
+      dropG5hRes.ratePctPerUsd && dropG5hRes.ratePctPerUsd > 0 ? dropG5hRes.ratePctPerUsd * 0.95 : 0;
+    const dropGWkRes = estimateCycleDropPct(
       gStat.costUsd,
       gStat.tokens,
       geminiPool,
       'cycleWeekly',
       'weeklyUsedPct',
       'weeklyRemainingPct',
-      90.0,
-      210_000_000,
+      105.0,
+      240_000_000,
       {
         resetTimeIso: geminiPool?.weeklyResetTime || '',
         windowDurationMs: SEVEN_DAYS_MS,
         turnMaxCreatedAtMs,
+        observedEntry: turnObservedDrops?.['G周'] || null,
+        calibratedRatePctPerUsd: gCal?.rateWeeklyPerUsd || null,
+        maxImpliedRatePctPerUsd: maxGWeeklyRate,
       }
     );
     out.push({
       tag: 'G周',
-      dropPct: dropGWk,
-      text: formatDropPctText('G周', dropGWk),
+      dropPct: dropGWkRes.dropPct,
+      source: dropGWkRes.source,
+      tooltip: buildDropTooltip('G周', dropGWkRes, gStat.costUsd),
+      text: formatDropPctText('G周', dropGWkRes.dropPct),
     });
   }
 
   // Claude & GPT 5h 与周限池 (C5h / C周)
   if (cStat.calls > 0) {
-    const dropC5h = estimateCycleDropPct(
+    const cCal = calibration['Claude & GPT'] || null;
+    const dropC5hRes = estimateCycleDropPct(
       cStat.costUsd,
       cStat.tokens,
       claudePool,
@@ -457,39 +544,51 @@ export function computeTurnQuotaDeductions(poolStats, quotas = null, turnMaxCrea
         resetTimeIso: claudePool?.resetTime || '',
         windowDurationMs: FIVE_HOURS_MS,
         turnMaxCreatedAtMs,
+        observedEntry: turnObservedDrops?.C5h || null,
+        calibratedRatePctPerUsd: cCal?.rate5hPerUsd || null,
       }
     );
     out.push({
       tag: 'C5h',
-      dropPct: dropC5h,
-      text: formatDropPctText('C5h', dropC5h),
+      dropPct: dropC5hRes.dropPct,
+      source: dropC5hRes.source,
+      tooltip: buildDropTooltip('C5h', dropC5hRes, cStat.costUsd),
+      text: formatDropPctText('C5h', dropC5hRes.dropPct),
     });
 
-    const dropCWk = estimateCycleDropPct(
+    const maxCWeeklyRate =
+      dropC5hRes.ratePctPerUsd && dropC5hRes.ratePctPerUsd > 0 ? dropC5hRes.ratePctPerUsd * 0.95 : 0;
+    const dropCWkRes = estimateCycleDropPct(
       cStat.costUsd,
       cStat.tokens,
       claudePool,
       'cycleWeekly',
       'weeklyUsedPct',
       'weeklyRemainingPct',
-      4.5,
-      3_200_000,
+      18.0,
+      12_000_000,
       {
         resetTimeIso: claudePool?.weeklyResetTime || '',
         windowDurationMs: SEVEN_DAYS_MS,
         turnMaxCreatedAtMs,
+        observedEntry: turnObservedDrops?.['C周'] || null,
+        calibratedRatePctPerUsd: cCal?.rateWeeklyPerUsd || null,
+        maxImpliedRatePctPerUsd: maxCWeeklyRate,
       }
     );
     out.push({
       tag: 'C周',
-      dropPct: dropCWk,
-      text: formatDropPctText('C周', dropCWk),
+      dropPct: dropCWkRes.dropPct,
+      source: dropCWkRes.source,
+      tooltip: buildDropTooltip('C周', dropCWkRes, cStat.costUsd),
+      text: formatDropPctText('C周', dropCWkRes.dropPct),
     });
   }
 
   // Argon 独立周限池 (A周)：仅当显式存在独立 Argon 池时才计算
   if (aStat.calls > 0) {
-    const dropAWk = estimateCycleDropPct(
+    const aCal = calibration.Argon || null;
+    const dropAWkRes = estimateCycleDropPct(
       aStat.costUsd,
       aStat.tokens,
       argonPool,
@@ -502,12 +601,45 @@ export function computeTurnQuotaDeductions(poolStats, quotas = null, turnMaxCrea
         resetTimeIso: argonPool?.weeklyResetTime || '',
         windowDurationMs: SEVEN_DAYS_MS,
         turnMaxCreatedAtMs,
+        observedEntry: turnObservedDrops?.['A周'] || null,
+        calibratedRatePctPerUsd: aCal?.rateWeeklyPerUsd || null,
       }
     );
     out.push({
       tag: 'A周',
-      dropPct: dropAWk,
-      text: formatDropPctText('A周', dropAWk),
+      dropPct: dropAWkRes.dropPct,
+      source: dropAWkRes.source,
+      tooltip: buildDropTooltip('A周', dropAWkRes, aStat.costUsd),
+      text: formatDropPctText('A周', dropAWkRes.dropPct),
+    });
+  }
+
+  // Carbon 独立周限池 (Ca周)：仅当显式存在独立 Carbon 池时才计算
+  if (caStat.calls > 0) {
+    const caCal = calibration.Carbon || null;
+    const dropCaWkRes = estimateCycleDropPct(
+      caStat.costUsd,
+      caStat.tokens,
+      carbonPool,
+      'cycleWeekly',
+      'weeklyUsedPct',
+      'weeklyRemainingPct',
+      18.0,
+      48_000_000,
+      {
+        resetTimeIso: carbonPool?.weeklyResetTime || '',
+        windowDurationMs: SEVEN_DAYS_MS,
+        turnMaxCreatedAtMs,
+        observedEntry: turnObservedDrops?.['Ca周'] || null,
+        calibratedRatePctPerUsd: caCal?.rateWeeklyPerUsd || null,
+      }
+    );
+    out.push({
+      tag: 'Ca周',
+      dropPct: dropCaWkRes.dropPct,
+      source: dropCaWkRes.source,
+      tooltip: buildDropTooltip('Ca周', dropCaWkRes, caStat.costUsd),
+      text: formatDropPctText('Ca周', dropCaWkRes.dropPct),
     });
   }
 
@@ -560,6 +692,10 @@ export function buildTurnUsageSummaries(telemetry) {
 
   const displaySettings = telemetry.settings || {};
   const quotas = telemetry.quotas || null;
+  const turnQuotaLedger =
+    telemetry.activeConversation?.turnQuotaLedger ||
+    mainAgent?.turnQuotaLedger ||
+    null;
   const limitTokens = Math.max(
     1,
     Number(
@@ -672,10 +808,12 @@ export function buildTurnUsageSummaries(telemetry) {
       mEntry.calls += 1;
       mEntry.totalTokens += stepTokens;
 
-      const pBucket = poolStats[poolFamily] || poolStats.Gemini;
-      pBucket.calls += 1;
-      pBucket.tokens += stepTokens;
-      pBucket.costUsd += stepCost;
+      if (poolFamily !== 'External') {
+        const pBucket = poolStats[poolFamily] || poolStats.Gemini;
+        pBucket.calls += 1;
+        pBucket.tokens += stepTokens;
+        pBucket.costUsd += stepCost;
+      }
     }
 
     if (!Number.isFinite(minCreatedAtMs)) minCreatedAtMs = 0;
@@ -731,7 +869,13 @@ export function buildTurnUsageSummaries(telemetry) {
         ? `${rawDeltaPct >= 0 ? '+' : '-'}0.1%`
         : `${sign}${rawDeltaPct.toFixed(1)}%`;
 
-    const quotaDeductions = computeTurnQuotaDeductions(poolStats, quotas, maxCreatedAtMs);
+    const turnObservedDrops = turnQuotaLedger?.[String(turnIndex)] || null;
+    const quotaDeductions = computeTurnQuotaDeductions(
+      poolStats,
+      quotas,
+      maxCreatedAtMs,
+      turnObservedDrops
+    );
 
     summaries.push({
       turnIndex,
@@ -878,6 +1022,7 @@ function resolveRoleLabel(roleKey) {
 }
 
 function resolvePoolLabel(poolFamily) {
+  if (poolFamily === 'External') return '外部计费';
   if (poolFamily === 'Argon') return t('turnCard.poolArgon');
   if (poolFamily === 'Claude') return t('turnCard.poolClaude');
   if (poolFamily === 'Carbon') return t('turnCard.poolCarbon');
@@ -970,7 +1115,11 @@ function createOrUpdateTurnCardDom(respEl, summary, sig) {
         quotaChildren.push(h('span', { className: 'wm-turn-quota-sep', text: '|' }));
       }
       quotaChildren.push(
-        h('span', { className: 'wm-turn-quota-pill', text: q.text })
+        h('span', {
+          className: 'wm-turn-quota-pill',
+          text: q.text,
+          ...(q.tooltip ? { title: q.tooltip } : {}),
+        })
       );
     });
   }

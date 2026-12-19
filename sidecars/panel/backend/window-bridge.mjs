@@ -458,7 +458,10 @@ export function isAntigravityMainPageTarget(target) {
   if (LOOPBACK_APP_URL_RE.test(url) && !/[?&]extension(?:View|Variant)=/i.test(url)) {
     try {
       const parsed = new URL(url);
-      isLoopbackAppPage = !EXCLUDED_LOOPBACK_APP_PATH_RE.test(parsed.pathname || '/');
+      const isNestedHttpFrame =
+        parsed.protocol === 'http:' && Boolean(String(target.parentId || '').trim());
+      isLoopbackAppPage =
+        !isNestedHttpFrame && !EXCLUDED_LOOPBACK_APP_PATH_RE.test(parsed.pathname || '/');
     } catch {
       isLoopbackAppPage = false;
     }
@@ -795,7 +798,19 @@ export function createWindowBridgeController(options) {
   let contextWindowBootId = `${process.pid}:${Date.now()}`;
   let cachedBackendCtxModels = { expiresAt: 0, models: [] };
   let nodeDepsPromise = null;
+  const MAX_ALLOWED_DYNAMIC_ORIGINS = 64;
   const allowedDynamicOrigins = new Set();
+  function rememberDynamicOrigin(origin) {
+    const clean = String(origin || '').trim();
+    if (!clean || !/^https?:\/\/(127\.0\.0\.1|localhost|\[::1\]):\d+$/i.test(clean)) return;
+    if (allowedDynamicOrigins.has(clean)) {
+      allowedDynamicOrigins.delete(clean);
+    } else if (allowedDynamicOrigins.size >= MAX_ALLOWED_DYNAMIC_ORIGINS) {
+      const oldest = allowedDynamicOrigins.values().next().value;
+      if (oldest) allowedDynamicOrigins.delete(oldest);
+    }
+    allowedDynamicOrigins.add(clean);
+  }
 
   async function loadNodeDeps() {
     if (!nodeDepsPromise) {
@@ -1111,17 +1126,13 @@ export function createWindowBridgeController(options) {
       // 动态放行经由 CDP `/json/list` 校验过的本机回环主窗口 Origin（兼容 Antigravity v2.40.0+ `http://127.0.0.1:<port>`）
       try {
         const mainOrigin = mainT?.url ? new URL(String(mainT.url)).origin : '';
-        if (mainOrigin && /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\]):\d+$/i.test(mainOrigin)) {
-          allowedDynamicOrigins.add(mainOrigin);
-        }
+        rememberDynamicOrigin(mainOrigin);
       } catch {
         // 忽略非标准 URL（如 vscode-file:// 已由静态白名单放行）
       }
       if (Array.isArray(mainT.ideChatTargets)) {
         for (const ct of mainT.ideChatTargets) {
-          if (ct.origin && /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\]):\d+$/i.test(ct.origin)) {
-            allowedDynamicOrigins.add(ct.origin);
-          }
+          rememberDynamicOrigin(ct.origin);
         }
       }
     }
