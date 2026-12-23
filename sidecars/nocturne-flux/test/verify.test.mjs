@@ -200,4 +200,31 @@ test('12. 对话左侧导航栏「苹果流光刻度尺」(方案 A) 配置、�
   );
 });
 
-console.log(`\nSummary: ${passed}/12 tests passed.`);
+test('13. Antigravity 2.42+/2.43.0 兼容回归（划词引用放行、多分区侧栏滑动药丸、刻度尺顶栏避让）', () => {
+  const focusJs = fs.readFileSync(path.join(ROOT, 'src', 'runtime', 'strict-input-focus.js'), 'utf8');
+  const choreoJs = fs.readFileSync(path.join(ROOT, 'stream-choreography.js'), 'utf8');
+  const css = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+
+  assert.ok(
+    focusJs.includes('isSelectionActionControl') &&
+      focusJs.includes('selection-quote-button') &&
+      focusJs.includes('selection-btw-button'),
+    'strict-input-focus.js must allow selection quote / btw controls without stealing focus'
+  );
+  assert.ok(
+    choreoJs.includes("S_SBL = _ts('conversation-list-sidebar')") && choreoJs.includes('const listOf ='),
+    'stream-choreography.js must resolve nearest conversation-list-sidebar for multi-section rail'
+  );
+  assert.ok(
+    css.includes(':has(.ag-cs-nav-outline-trigger){padding-top:34px!important}'),
+    'style.css must reserve top clearance for outline trigger above ruler ticks'
+  );
+  assert.equal(
+    /periodic/i.test(pkg.description || ''),
+    false,
+    'package.json description should not retain removed 3D periodic picker text'
+  );
+});
+
+console.log(`\nSummary: ${passed}/13 tests passed.`);

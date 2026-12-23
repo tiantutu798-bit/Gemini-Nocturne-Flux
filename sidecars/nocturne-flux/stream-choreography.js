@@ -23,7 +23,7 @@
   const A_AU = 'data-ag-cs-auto-unfolded', A_OO = 'data-ag-cs-outer-open', A_TS = 'data-ag-cs-thought-streaming';
   const _ts = (s) => `[${A_TID}="${s}"]`, S_HM = '.agy-home', S_SC = '.surface-composer-card';
   const S_SUB = _ts('subagent-tab-conversation'), S_CV = _ts('conversation-view'), S_TKT = _ts('thinking-collapsible-trigger');
-  const S_WF = _ts('worked-for-collapsible'), S_SBR = _ts('conversation-row-sidebar'), S_IB = _ts('agent-input-box'), S_SLS = _ts('status-loading-spinner');
+  const S_WF = _ts('worked-for-collapsible'), S_SBR = _ts('conversation-row-sidebar'), S_SBL = _ts('conversation-list-sidebar'), S_IB = _ts('agent-input-box'), S_SLS = _ts('status-loading-spinner');
   const S_VP = _ts('autoscroll-viewport'), S_UMB = _ts('user-message-bubble'), S_CFH = _ts('changed-files-card-header'), S_OVP = _ts('overview-panel');
 
   const isEl = (n) => !!(n && (n.nodeType === 1 || (n.nodeType === undefined && typeof n.tagName === 'string')));
@@ -710,8 +710,9 @@ if (!rows.length) return { e: true };
 const now = nowOf();
 pruneRunningCidMap(now);
 let selIdx = -1, selRow = null, selRun = false, batchRun = null;
-const states = [], listP = rows.length > 1 ? peOf(rows[0]) : null;
-const pBtns = listP && AF(rows).every((r) => peOf(r) === listP) ? gt(listP, 'button') : null;
+const listOf = (r) => closestOf(r, S_SBL) || peOf(r);
+const states = [], listP = rows.length > 1 ? listOf(rows[0]) : null;
+const pBtns = listP && AF(rows).every((r) => listOf(r) === listP) ? gt(listP, 'button') : null;
 if (pBtns) {
 batchRun = new Set();
 const mr = (n) => { const r = closestOf(n, S_SBR); if (r) batchRun.add(r); };
@@ -727,7 +728,7 @@ states.push([r, run]);
       if (!selRow) return { e: false, i: -1, cid: '', r: null, rn: false, s: null, l: null, t: 0, st: states };
       const curCid = getSidebarRowCid(selRow);
       if (sbInit && sbRect && (curCid && sbCid ? curCid === sbCid : selIdx === sbIndex)) return { e: false, i: selIdx, cid: curCid, r: selRow, rn: selRun, s: sbRect, st: states };
-      const list = peOf(selRow);
+      const list = listOf(selRow);
       if (getBus()?.isSkipped?.(selRow)) return { e: false, i: selIdx, cid: curCid, r: selRow, rn: selRun, s: sbRect, st: states };
       const rr = rectOf(selRow), lr = rectOf(list), stTop = list ? list.scrollTop || 0 : 0;
       const snap = rr ? { left: rr.left, top: rr.top, width: rr.width, height: rr.height, ry: lr ? rr.top - lr.top + stTop : rr.top, rx: lr ? rr.left - lr.left : rr.left } : null;

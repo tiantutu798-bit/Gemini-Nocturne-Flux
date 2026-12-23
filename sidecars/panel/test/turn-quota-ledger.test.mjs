@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createTurnQuotaLedger } from '../backend/turn-quota-ledger.mjs';
 import {
   classifyModelBillingChannel,
@@ -9,7 +12,11 @@ import {
 import { rebuildActiveCatalog } from '../backend/pricing-catalog.mjs';
 import {
   alignContextChannelsToPrompt,
+  isLegacyGemini4ElementLabel,
   isReliableApiContextPrompt,
+  normalizeCanonicalModelGroupKey,
+  preferCanonicalModelGroupLabel,
+  stripLegacyGemini4ElementVersion,
 } from '../shared/telemetry-display-rules.mjs';
 import { isAntigravityMainPageTarget } from '../backend/window-bridge.mjs';
 import {
@@ -437,5 +444,83 @@ test('Context alignment handles multi-image low ratio prompts and bridge exclude
       webSocketDebuggerUrl: 'ws://127.0.0.1:9222/devtools/page/BBB',
     }),
     false
+  );
+});
+
+test('AGY 2.43.0 audit regressions: versionless Argon phased pricing, legacy Gemini 4 canonical grouping, and new-UUID no-fallback guard', () => {
+  rebuildActiveCatalog();
+
+  // 1) 无版本号 gemini-argon-* 精确命中并支持 12 月 1 日分阶段费率 (2.00/10.0 -> 4.00/20.0)
+  const argonHighBefore = resolveModelInfo(
+    'gemini-argon-high',
+    null,
+    '',
+    '',
+    '',
+    Date.parse('2026-11-20T00:00:00.000Z')
+  );
+  const argonHighAfter = resolveModelInfo(
+    'gemini-argon-high',
+    null,
+    '',
+    '',
+    '',
+    Date.parse('2026-12-23T00:00:00.000Z')
+  );
+  assert.equal(argonHighBefore.family, 'Gemini');
+  assert.equal(argonHighBefore.isEstimatedPrice, false);
+  assert.equal(argonHighAfter.isEstimatedPrice, false);
+  assert.equal(argonHighBefore.pricing?.input, 2.0);
+  assert.equal(argonHighBefore.pricing?.output, 10.0);
+  assert.equal(argonHighAfter.pricing?.input, 4.0);
+  assert.equal(argonHighAfter.pricing?.output, 20.0);
+
+  for (const variant of [
+    'gemini-argon-low',
+    'gemini-argon-medium',
+    'gemini-argon-b',
+    'gemini-argon-f',
+    'gemini-argon-trial',
+    'gemini-argon-disabled',
+    'gemini-argon',
+  ]) {
+    const info = resolveModelInfo(
+      variant,
+      null,
+      '',
+      '',
+      '',
+      Date.parse('2026-12-23T00:00:00.000Z')
+    );
+    assert.equal(info.isEstimatedPrice, false, `${variant} should resolve exact catalog pricing`);
+    assert.equal(info.pricing?.input, 4.0, `${variant} should use post-Dec-1 input rate`);
+  }
+
+  // 2) 旧版 Gemini 4 <Element> 与去 4 现行名称自动归并同一分组桶，不误伤数字版 Gemini
+  assert.equal(stripLegacyGemini4ElementVersion('Gemini 4 Neon (High)'), 'Gemini Neon (High)');
+  assert.equal(stripLegacyGemini4ElementVersion('Gemini 4 Argon (Low)'), 'Gemini Argon (Low)');
+  assert.equal(stripLegacyGemini4ElementVersion('Gemini 2.5 Pro'), 'Gemini 2.5 Pro');
+  assert.equal(isLegacyGemini4ElementLabel('Gemini 4 Carbon (High)'), true);
+  assert.equal(isLegacyGemini4ElementLabel('Gemini Carbon (High)'), false);
+  assert.equal(
+    normalizeCanonicalModelGroupKey('Gemini 4 Neon (High)'),
+    normalizeCanonicalModelGroupKey('Gemini Neon (High)')
+  );
+  assert.equal(
+    preferCanonicalModelGroupLabel('Gemini 4 Neon (High)', 'Gemini Neon (High)'),
+    'Gemini Neon (High)'
+  );
+  assert.equal(
+    preferCanonicalModelGroupLabel('Gemini Neon (High)', 'Gemini 4 Neon (High)'),
+    'Gemini Neon (High)'
+  );
+
+  // 3) 新会话 UUID 尚未落盘时不回退显示 conversations[0] 旧会话
+  const here = dirname(fileURLToPath(import.meta.url));
+  const scannerSrc = readFileSync(join(here, '../backend/local-scanner.mjs'), 'utf8');
+  assert.ok(
+    scannerSrc.includes('const followRequestedUuid = Boolean(reqLower && UUID_RE.test(reqLower));') &&
+      scannerSrc.includes('(!followRequestedUuid && conversations[0])'),
+    'local-scanner.mjs must guard conversations[0] fallback when a valid new conversation UUID is requested'
   );
 });

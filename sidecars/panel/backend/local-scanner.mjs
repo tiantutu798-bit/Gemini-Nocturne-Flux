@@ -2351,14 +2351,15 @@ export async function enumerateAndSyncConversations({
       (a.groupLastModifiedMs || a.lastModifiedMs || 0)
   );
 
-  // 选定当前活跃根会话：若指定了有效 requestedConvId（支持根会话 ID 或子代理 ID）则优先使用，否则取最近修改的根会话
+  // 本机新会话的摘要可能尚未落盘，路由已指向有效 UUID 时不得回退显示上一个旧会话的指标
+  const followRequestedUuid = Boolean(reqLower && UUID_RE.test(reqLower));
   const activeConvSummary =
     (reqLower &&
       (conversations.find((c) => c.cascadeId.toLowerCase() === reqLower) ||
         conversations.find((c) =>
           (c.subagents || []).some((s) => s.cascadeId.toLowerCase() === reqLower)
         ))) ||
-    conversations[0] ||
+    (!followRequestedUuid && conversations[0]) ||
     null;
   const safeReqId =
     requestedConvId && !/[\\/]|\.\./.test(String(requestedConvId)) ? requestedConvId : null;

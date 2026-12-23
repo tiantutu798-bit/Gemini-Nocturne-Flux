@@ -499,6 +499,15 @@ export async function dispatchBridgeApiRequest(pathname, method, data, opts = un
           body: JSON.stringify({ ok: true, acked }),
         };
       }
+      if (isPlainObject(data) && data.__bridgeAction === 'quota_reset_preview') {
+        const kind = data.kind === 'weekly' ? 'weekly' : '5h';
+        const eventId = getDefaultTurnQuotaLedger().queuePreviewResetEvent(kind);
+        return {
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ ok: true, eventId }),
+        };
+      }
       return executeSettingsAction(data);
     case 'accounts_get':
       return executeAccountCredentialAction();

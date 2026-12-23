@@ -8,6 +8,10 @@
 
 import { isDeepStrictEqual } from 'node:util';
 import {
+  normalizeCanonicalModelGroupKey,
+  preferCanonicalModelGroupLabel,
+} from '../shared/telemetry-display-rules.mjs';
+import {
   MEASUREMENT_VERSION,
   accumulateSpeed,
   createSpeedAccumulator,
@@ -255,11 +259,12 @@ function accumulateStepIntoModelMap(perModelStats, st, mInfo, stepCost) {
       : Math.max(0, outTok - thinkTok);
   const stepTotalTokens = inTok + cacheTok + outTok;
   const unpriced = stepCost === null ? 1 : 0;
-  const modelGroupKey = mInfo.baseLabel || mInfo.label;
+  const rawDisplayLabel = mInfo.baseLabel || mInfo.label;
+  const modelGroupKey = normalizeCanonicalModelGroupKey(rawDisplayLabel) || rawDisplayLabel;
 
   if (!perModelStats.has(modelGroupKey)) {
     perModelStats.set(modelGroupKey, {
-      label: modelGroupKey,
+      label: rawDisplayLabel,
       shortName: mInfo.shortName,
       fallbackModelId:
         mInfo.modelId && mInfo.modelId !== 'unknown'
@@ -281,6 +286,10 @@ function accumulateStepIntoModelMap(perModelStats, st, mInfo, stepCost) {
     });
   }
   const agg = perModelStats.get(modelGroupKey);
+  agg.label = preferCanonicalModelGroupLabel(agg.label, rawDisplayLabel);
+  if (agg.label === rawDisplayLabel && mInfo.shortName) {
+    agg.shortName = mInfo.shortName;
+  }
   if (st.responseModel) {
     const formattedResp = formatUpstreamModelId(st.responseModel, mInfo);
     agg.upstreamModelCounts.set(

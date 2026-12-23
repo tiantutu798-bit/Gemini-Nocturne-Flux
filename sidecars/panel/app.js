@@ -455,13 +455,68 @@ return { SUPPORTED_LANGUAGES, THEME_ACCENT_KEYS, FONT_SCALE_KEYS, TOPBAR_SLOT_KE
 })();
 
 // --- shared/telemetry-display-rules.mjs ---
-const { THIRD_PARTY_POOL_RE, isThirdPartyPoolText, classifySpeedTier, classifyCacheTier, classifyStepCostTier, classifyTtftTier, formatCompactTokens, formatCompactCapsuleCost, formatCompactCapsuleTtft, resolveCapsuleQuotaSlotPct, scaleBucketsExact, CONTEXT_ANCHOR_CHANNEL_KEYS, CONTEXT_DYNAMIC_CHANNEL_KEYS, isReliableApiContextPrompt, alignContextChannelsToPrompt } = (() => {
+const { THIRD_PARTY_POOL_RE, stripLegacyGemini4ElementVersion, isLegacyGemini4ElementLabel, normalizeCanonicalModelGroupKey, preferCanonicalModelGroupLabel, isThirdPartyPoolText, classifySpeedTier, classifyCacheTier, classifyStepCostTier, classifyTtftTier, formatCompactTokens, formatCompactCapsuleCost, formatCompactCapsuleTtft, resolveCapsuleQuotaSlotPct, scaleBucketsExact, CONTEXT_ANCHOR_CHANNEL_KEYS, CONTEXT_DYNAMIC_CHANNEL_KEYS, isReliableApiContextPrompt, alignContextChannelsToPrompt } = (() => {
 /**
  * @fileoverview 跨 Backend / Frontend / CLI 共用的纯展示阈值、紧凑格式化、第三方配额分池与精确整数缩放规则。
  */
 
 const THIRD_PARTY_POOL_RE =
   /3p|claude|anthropic|fable|gpt|openai|oss|sonnet|opus|haiku|third[-_\s]?party/i;
+
+const LEGACY_GEMINI4_ELEMENT_RE = /\b(Gemini)\s+4\s+(Argon|Carbon|Neon|Hydrogen|Helium|Helix)\b/gi;
+
+/**
+ * 去掉历史 Gemini 4 元素代号名中的版本号 `"4"`（仅覆盖 6 个元素代号，保留档位和外部渠道后缀，不触碰数字版本模型）。
+ *
+ * @param {unknown} text
+ * @returns {string}
+ */
+function stripLegacyGemini4ElementVersion(text) {
+  const raw = String(text || '').trim();
+  if (!raw) return '';
+  return raw.replace(LEGACY_GEMINI4_ELEMENT_RE, '$1 $2');
+}
+
+/**
+ * 判断展示名是否属于带 `"4"` 的旧版 Gemini 元素模型命名。
+ *
+ * @param {unknown} text
+ * @returns {boolean}
+ */
+function isLegacyGemini4ElementLabel(text) {
+  const raw = String(text || '').trim();
+  if (!raw) return false;
+  LEGACY_GEMINI4_ELEMENT_RE.lastIndex = 0;
+  return LEGACY_GEMINI4_ELEMENT_RE.test(raw);
+}
+
+/**
+ * 生成规范模型分组键，使官方去 `"4"` 后的 Gemini 元素模型与历史记录归入同一统计桶。
+ *
+ * @param {unknown} label
+ * @returns {string}
+ */
+function normalizeCanonicalModelGroupKey(label = '') {
+  return stripLegacyGemini4ElementVersion(label);
+}
+
+/**
+ * 在同一模型分组桶内合并展示名：若新旧名称同桶共存，优先升级为去掉 `"4"` 的官方现行名。
+ *
+ * @param {unknown} currentLabel
+ * @param {unknown} candidateLabel
+ * @returns {string}
+ */
+function preferCanonicalModelGroupLabel(currentLabel = '', candidateLabel = '') {
+  const cur = String(currentLabel || '').trim();
+  const cand = String(candidateLabel || '').trim();
+  if (!cur) return cand;
+  if (!cand) return cur;
+  if (isLegacyGemini4ElementLabel(cur) && !isLegacyGemini4ElementLabel(cand)) {
+    return cand;
+  }
+  return cur;
+}
 
 /**
  * 判断模型或配额桶文本是否归属第三方模型池（Claude & GPT / OSS / 3P）。
@@ -805,7 +860,7 @@ function alignContextChannelsToPrompt(channels, targetPromptTokens, options = {}
     ...alignedAnchors,
   };
 }
-return { THIRD_PARTY_POOL_RE, isThirdPartyPoolText, classifySpeedTier, classifyCacheTier, classifyStepCostTier, classifyTtftTier, formatCompactTokens, formatCompactCapsuleCost, formatCompactCapsuleTtft, resolveCapsuleQuotaSlotPct, scaleBucketsExact, CONTEXT_ANCHOR_CHANNEL_KEYS, CONTEXT_DYNAMIC_CHANNEL_KEYS, isReliableApiContextPrompt, alignContextChannelsToPrompt };
+return { THIRD_PARTY_POOL_RE, stripLegacyGemini4ElementVersion, isLegacyGemini4ElementLabel, normalizeCanonicalModelGroupKey, preferCanonicalModelGroupLabel, isThirdPartyPoolText, classifySpeedTier, classifyCacheTier, classifyStepCostTier, classifyTtftTier, formatCompactTokens, formatCompactCapsuleCost, formatCompactCapsuleTtft, resolveCapsuleQuotaSlotPct, scaleBucketsExact, CONTEXT_ANCHOR_CHANNEL_KEYS, CONTEXT_DYNAMIC_CHANNEL_KEYS, isReliableApiContextPrompt, alignContextChannelsToPrompt };
 })();
 
 // --- shared/window-bridge-protocol.mjs ---
@@ -17433,11 +17488,19 @@ const SettingsStructureTab = defineComponent({
     function triggerWingAfterglowPreview(kind) {
       const isEn = String(getEffectiveLocale?.() || '').toLowerCase().startsWith('en');
       const payload = buildPreviewAfterglowPayload(kind, isEn);
+      let triggeredHost = false;
       try {
         if (typeof window !== 'undefined' && window[WINDOW_OVERLAY_KEY]?.previewQuotaResetAfterglow) {
-          window[WINDOW_OVERLAY_KEY].previewQuotaResetAfterglow(kind);
+          triggeredHost = Boolean(window[WINDOW_OVERLAY_KEY].previewQuotaResetAfterglow(kind));
         }
       } catch {}
+      if (!triggeredHost) {
+        // 若在右侧辅助栏 iframe 中点击试看，经后端短效事件通知主窗口全屏绽放《羽翼余晖》
+        void callSidecarApi('/api/settings', {
+          method: 'POST',
+          body: { __bridgeAction: 'quota_reset_preview', kind: kind === 'weekly' ? 'weekly' : '5h' },
+        }).catch(() => {});
+      }
       capsulePreviewWidget.refs.triggerAfterglow?.(payload);
     }
 

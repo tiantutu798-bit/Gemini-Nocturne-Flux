@@ -228,6 +228,8 @@ export function createTurnQuotaLedger({
   // 跨重启持久化：已播报的周期重置指纹与尚未被前端播放确认的重置事件
   const firedResetFingerprints = new Set();
   const pendingResetEvents = new Map(); // accountKey -> { eventId, kind, events, metricKeys, detectedAtMs }
+  // 纯内存态（不落盘）：支持右侧辅助栏设置页跨窗口触发主窗口全屏《羽翼余晖》试看
+  let pendingPreviewEvent = null; // { eventId, kind, events, metricKeys, expiresAtMs }
   // 内存态（不落盘）：记录上一次观测时某会话每轮在各池子上的累计费用，用于求本拍净增量
   // key: `${accountKey}::${cascadeId}` -> { turnCosts: Map<number, Record<string, number>>, lastActiveTurn: number, lastActiveAtMs: number }
   const liveConvCursors = new Map();
@@ -852,10 +854,44 @@ export function createTurnQuotaLedger({
   }
 
   /**
-   * 获取指定账号尚未被前端播放确认的跨重启/实时重置事件（含 5h 与周限）。
+   * 写入一条 15 秒内存态预览事件，让辅助栏 iframe 点试看也能联动主窗口全屏绽放《羽翼余晖》。
+   */
+  function queuePreviewResetEvent(kind = '5h', nowMs = Date.now()) {
+    const isWeekly = kind === 'weekly';
+    const tag = isWeekly ? 'G周' : 'G5h';
+    const metricKey = isWeekly ? 'gemini_weekly' : 'gemini_5h';
+    pendingPreviewEvent = {
+      eventId: `preview:${isWeekly ? 'weekly' : '5h'}:${nowMs}`,
+      kind: isWeekly ? 'weekly' : '5h',
+      events: [{ poolKey: 'Gemini', windowKey: isWeekly ? 'weekly' : '5h', tag, metricKey }],
+      metricKeys: [metricKey],
+      detectedAtMs: nowMs,
+      expiresAtMs: nowMs + 15_000,
+      isPreview: true,
+    };
+    return pendingPreviewEvent.eventId;
+  }
+
+  /**
+   * 获取指定账号尚未被前端播放确认的跨重启/实时重置事件（含 5h 与周限），以及跨窗口试看事件。
    */
   function getPendingResetEvent(accountName = '', isEn = false, nowMs = Date.now()) {
     ensureHydrated();
+    if (pendingPreviewEvent) {
+      if (nowMs <= pendingPreviewEvent.expiresAtMs) {
+        return {
+          eventId: pendingPreviewEvent.eventId,
+          accountName: tqlNormalizeAccountKey(accountName),
+          kind: pendingPreviewEvent.kind,
+          events: pendingPreviewEvent.events,
+          metricKeys: pendingPreviewEvent.metricKeys,
+          labelText: tqlFormatResetLabel(pendingPreviewEvent.events, pendingPreviewEvent.kind, isEn),
+          detectedAtMs: pendingPreviewEvent.detectedAtMs,
+          isPreview: true,
+        };
+      }
+      pendingPreviewEvent = null;
+    }
     const accountKey = tqlNormalizeAccountKey(accountName);
     const ev = pendingResetEvents.get(accountKey);
     if (!ev || !ev.eventId || !Array.isArray(ev.events) || ev.events.length === 0) return null;
@@ -881,6 +917,10 @@ export function createTurnQuotaLedger({
   function ackResetEvent(accountName = '', eventId = '', nowMs = Date.now()) {
     ensureHydrated();
     const cleanId = String(eventId || '').trim();
+    if (pendingPreviewEvent && (!cleanId || pendingPreviewEvent.eventId === cleanId)) {
+      pendingPreviewEvent = null;
+      return true;
+    }
     const accountKey = tqlNormalizeAccountKey(accountName);
     let removed = false;
     const cur = pendingResetEvents.get(accountKey);
@@ -910,6 +950,7 @@ export function createTurnQuotaLedger({
     observe,
     getPoolCalibration,
     getConversationTurnLedger,
+    queuePreviewResetEvent,
     getPendingResetEvent,
     ackResetEvent,
     flush,

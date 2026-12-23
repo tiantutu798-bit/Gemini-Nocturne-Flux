@@ -1,7 +1,7 @@
 {
   "name": "nocturne-flux",
   "version": "1.0.0",
-  "description": "Nocturne Flux (墨曜流光) — Curated Obsidian Dark optical UI, rim glow, damped-spring motion, cut-crystal effort slider, and built-in 3D periodic model picker for Google Antigravity.",
+  "description": "Nocturne Flux (墨曜流光) — Curated Obsidian Dark optical UI, rim glow, damped-spring motion, Apple-style luminous nav ruler, and cut-crystal effort slider for Google Antigravity.",
   "license": "GPL-3.0-only",
   "private": false,
   "engines": {

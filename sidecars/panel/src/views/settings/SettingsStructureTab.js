@@ -7,6 +7,7 @@
  */
 
 import { WINDOW_OVERLAY_KEY } from '../../../shared/window-bridge-protocol.mjs';
+import { callSidecarApi } from '../../core/httpClient.js';
 import { defineComponent } from '../../core/component.js';
 import { h, patchAttr, patchClasses, patchText } from '../../core/domPatch.js';
 import { getEffectiveLocale, t } from '../../i18n/index.js';
@@ -339,11 +340,19 @@ export const SettingsStructureTab = defineComponent({
     function triggerWingAfterglowPreview(kind) {
       const isEn = String(getEffectiveLocale?.() || '').toLowerCase().startsWith('en');
       const payload = buildPreviewAfterglowPayload(kind, isEn);
+      let triggeredHost = false;
       try {
         if (typeof window !== 'undefined' && window[WINDOW_OVERLAY_KEY]?.previewQuotaResetAfterglow) {
-          window[WINDOW_OVERLAY_KEY].previewQuotaResetAfterglow(kind);
+          triggeredHost = Boolean(window[WINDOW_OVERLAY_KEY].previewQuotaResetAfterglow(kind));
         }
       } catch {}
+      if (!triggeredHost) {
+        // 若在右侧辅助栏 iframe 中点击试看，经后端短效事件通知主窗口全屏绽放《羽翼余晖》
+        void callSidecarApi('/api/settings', {
+          method: 'POST',
+          body: { __bridgeAction: 'quota_reset_preview', kind: kind === 'weekly' ? 'weekly' : '5h' },
+        }).catch(() => {});
+      }
       capsulePreviewWidget.refs.triggerAfterglow?.(payload);
     }
 

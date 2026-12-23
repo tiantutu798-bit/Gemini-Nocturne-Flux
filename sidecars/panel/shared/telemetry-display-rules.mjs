@@ -5,6 +5,61 @@
 export const THIRD_PARTY_POOL_RE =
   /3p|claude|anthropic|fable|gpt|openai|oss|sonnet|opus|haiku|third[-_\s]?party/i;
 
+const LEGACY_GEMINI4_ELEMENT_RE = /\b(Gemini)\s+4\s+(Argon|Carbon|Neon|Hydrogen|Helium|Helix)\b/gi;
+
+/**
+ * 去掉历史 Gemini 4 元素代号名中的版本号 `"4"`（仅覆盖 6 个元素代号，保留档位和外部渠道后缀，不触碰数字版本模型）。
+ *
+ * @param {unknown} text
+ * @returns {string}
+ */
+export function stripLegacyGemini4ElementVersion(text) {
+  const raw = String(text || '').trim();
+  if (!raw) return '';
+  return raw.replace(LEGACY_GEMINI4_ELEMENT_RE, '$1 $2');
+}
+
+/**
+ * 判断展示名是否属于带 `"4"` 的旧版 Gemini 元素模型命名。
+ *
+ * @param {unknown} text
+ * @returns {boolean}
+ */
+export function isLegacyGemini4ElementLabel(text) {
+  const raw = String(text || '').trim();
+  if (!raw) return false;
+  LEGACY_GEMINI4_ELEMENT_RE.lastIndex = 0;
+  return LEGACY_GEMINI4_ELEMENT_RE.test(raw);
+}
+
+/**
+ * 生成规范模型分组键，使官方去 `"4"` 后的 Gemini 元素模型与历史记录归入同一统计桶。
+ *
+ * @param {unknown} label
+ * @returns {string}
+ */
+export function normalizeCanonicalModelGroupKey(label = '') {
+  return stripLegacyGemini4ElementVersion(label);
+}
+
+/**
+ * 在同一模型分组桶内合并展示名：若新旧名称同桶共存，优先升级为去掉 `"4"` 的官方现行名。
+ *
+ * @param {unknown} currentLabel
+ * @param {unknown} candidateLabel
+ * @returns {string}
+ */
+export function preferCanonicalModelGroupLabel(currentLabel = '', candidateLabel = '') {
+  const cur = String(currentLabel || '').trim();
+  const cand = String(candidateLabel || '').trim();
+  if (!cur) return cand;
+  if (!cand) return cur;
+  if (isLegacyGemini4ElementLabel(cur) && !isLegacyGemini4ElementLabel(cand)) {
+    return cand;
+  }
+  return cur;
+}
+
 /**
  * 判断模型或配额桶文本是否归属第三方模型池（Claude & GPT / OSS / 3P）。
  *

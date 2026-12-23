@@ -437,3 +437,84 @@ test('TurnQuotaLedger & overlay.css: detects 5h reset even when immediately foll
     'Fullscreen stage inside isolated Shadow DOM portal must not rely on mix-blend-mode: screen'
   );
 });
+
+test('TurnQuotaLedger.queuePreviewResetEvent: supports cross-window sidecar preview without mutating disk state or real reset cycles', () => {
+  let saveCalls = 0;
+  const ledger = createTurnQuotaLedger({
+    loadState: () => null,
+    saveState: () => {
+      saveCalls += 1;
+    },
+    persistMinIntervalMs: 0,
+  });
+
+  const t0 = Date.parse('2026-12-23T08:00:00.000Z');
+  // 建立正常消耗基线
+  ledger.observe({
+    accountName: 'preview@example.com',
+    quotaPoolsMap: new Map([
+      [
+        'Gemini',
+        {
+          poolKey: 'Gemini',
+          family: 'Gemini',
+          usedPct: 35,
+          remainingPct: 65,
+          resetTime: '2026-12-23T12:00:00.000Z',
+          weeklyUsedPct: 50,
+          weeklyRemainingPct: 50,
+          weeklyResetTime: '2026-12-28T00:00:00.000Z',
+          cycle5h: { costUsd: 5 },
+          cycleWeekly: { costUsd: 30 },
+        },
+      ],
+    ]),
+    hasOfficialData: true,
+    nowMs: t0,
+  });
+  const savesBeforePreview = saveCalls;
+
+  // 1) 发起周限试看预览：无需落盘，立刻产出 isPreview 载荷
+  const eventId = ledger.queuePreviewResetEvent('weekly', t0 + 1000);
+  assert.match(eventId, /^preview:weekly:/);
+  assert.equal(saveCalls, savesBeforePreview, 'Preview queue must remain memory-only');
+
+  const pending = ledger.getPendingResetEvent('preview@example.com', false, t0 + 2000);
+  assert.ok(pending, 'Preview event should be surfaced via getPendingResetEvent');
+  assert.equal(pending.eventId, eventId);
+  assert.equal(pending.kind, 'weekly');
+  assert.equal(pending.isPreview, true);
+  assert.deepEqual(pending.metricKeys, ['gemini_weekly']);
+  assert.match(pending.labelText, /G周/);
+
+  // 2) 回执确认后立刻清空且仍不写盘
+  assert.equal(ledger.ackResetEvent('preview@example.com', eventId, t0 + 2500), true);
+  assert.equal(ledger.getPendingResetEvent('preview@example.com', false, t0 + 3000), null);
+  assert.equal(saveCalls, savesBeforePreview, 'Acking preview must not pollute disk state');
+
+  // 3) 预览事件超过 15s TTL 自动过期
+  const eventId5h = ledger.queuePreviewResetEvent('5h', t0 + 5000);
+  assert.match(eventId5h, /^preview:5h:/);
+  assert.equal(
+    ledger.getPendingResetEvent('preview@example.com', false, t0 + 5000 + 16_000),
+    null,
+    'Expired preview event must not fire'
+  );
+
+  // 4) 验证设置页与桥接路由接线完整
+  const here = dirname(fileURLToPath(import.meta.url));
+  const settingsTabSrc = readFileSync(
+    join(here, '../src/views/settings/SettingsStructureTab.js'),
+    'utf8'
+  );
+  const apiActionsSrc = readFileSync(join(here, '../backend/api-actions.mjs'), 'utf8');
+  assert.ok(
+    settingsTabSrc.includes("callSidecarApi('/api/settings'") &&
+      settingsTabSrc.includes("quota_reset_preview"),
+    'SettingsStructureTab must relay preview trigger over bridge when outside main window'
+  );
+  assert.ok(
+    apiActionsSrc.includes("data.__bridgeAction === 'quota_reset_preview'"),
+    'api-actions.mjs must handle quota_reset_preview bridge action'
+  );
+});
