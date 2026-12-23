@@ -145,6 +145,7 @@ test('9. 极简设置面板模块可正常加载且覆盖所有核心开关', ()
     'logoInk',
     'userBubbleStyle',
     'permissionIconTone',
+    'navRailStyle',
     'workbenchEnhancer',
     'effortSliderModule',
     'effortMemory',
@@ -174,4 +175,29 @@ test('11. Antigravity 2.40-2.42 兼容补丁完整就位（顶部按钮区分、
   assert.ok(css.includes('[data-testid="sidecar-workspace-overlay"]'), 'style.css missing 2.40.1 automation overlay mask');
 });
 
-console.log(`\nSummary: ${passed}/11 tests passed.`);
+test('12. 对话左侧导航栏「苹果流光刻度尺」(方案 A) 配置、里程碑标注与大热区样式完整就位', () => {
+  assert.equal(USER_DEFAULT_CONFIG.navRailStyle, 'ruler');
+  assert.equal(validateConfigEntry('navRailStyle', 'ruler'), true);
+  assert.equal(validateConfigEntry('navRailStyle', 'native'), true);
+  assert.equal(validateConfigEntry('navRailStyle', 'unknown'), false);
+  assert.equal(normalizeConfig({ navRailStyle: 'native' }).navRailStyle, 'native');
+  assert.equal(normalizeConfig({ navRailStyle: 'bad' }).navRailStyle, 'ruler');
+
+  const enhancer = fs.readFileSync(path.join(ROOT, 'host-workbench-enhancer.js'), 'utf8');
+  const uiRt = fs.readFileSync(path.join(ROOT, 'ui-runtime.js'), 'utf8');
+  const css = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
+  assert.ok(enhancer.includes('function syncNavRailRulerAttrs('), 'enhancer missing syncNavRailRulerAttrs');
+  assert.ok(enhancer.includes('data-ag-nav-milestone'), 'enhancer missing milestone tagging');
+  assert.ok(enhancer.includes('data-ag-nav-label'), 'enhancer missing turn label tagging');
+  assert.ok(uiRt.includes('navRailStyle:native:ruler') && uiRt.includes('|nav-rail'), 'ui-runtime missing nav-rail root attr sync');
+  assert.ok(
+    css.includes('html[data-ag-cs-style][data-ag-cs-nav-rail="ruler"] [data-testid="conversation-navigator"]'),
+    'style.css missing ruler container rule'
+  );
+  assert.ok(
+    css.includes('[data-ag-nav-milestone="1"]>span') && css.includes('content:attr(data-ag-nav-label)'),
+    'style.css missing milestone and hover label rules'
+  );
+});
+
+console.log(`\nSummary: ${passed}/12 tests passed.`);

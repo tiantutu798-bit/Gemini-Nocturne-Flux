@@ -195,6 +195,16 @@
           ],
         },
         {
+          key: 'navRailStyle',
+          title: '对话左侧导航刻度尺',
+          desc: '将左侧微小圆点升级为苹果风流光刻度尺（隐形大热区、逢 5 里程碑刻度、悬停弹簧伸长与序号提示）',
+          type: 'select',
+          options: [
+            ['ruler', '苹果流光刻度尺'],
+            ['native', '原生小圆点'],
+          ],
+        },
+        {
           key: 'workbenchEnhancer',
           title: '扩展面板防闪白与终端美化',
           desc: '向右侧扩展面板同步深空黑曜变量并统一底部终端暗色切面',

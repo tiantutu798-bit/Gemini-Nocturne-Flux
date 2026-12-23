@@ -1033,12 +1033,34 @@ return true;
       mut(() => { ra(outlinePopover, 'data-open'); outlinePopover.hidden = true; });
     }
     const hasBaseAttr = (el) => Boolean(el && (ha(el, 'data-base-ui-tooltip-trigger') || ha(el, 'data-trigger-disabled') || ha(el, 'data-turn-index')));
+    // 为苹果风「流光刻度尺」同步每轮真实序号与逢 5 里程碑标记（幂等差量更新，零额外重排）
+    function syncNavRailRulerAttrs(rail) {
+      if (!rail || !rail.querySelectorAll) return;
+      const dots = qa(rail, S_NT);
+      if (!dots.length) return;
+      const dense = dots.length > 42;
+      mut(() => {
+        togA(rail, 'data-ag-nav-dense', dense);
+        for (let i = 0; i < dots.length; i++) {
+          const dot = dots[i];
+          const meta = parseTurnDotMeta(dot);
+          let turnNum = meta.turn;
+          if (!(turnNum > 0)) {
+            const rawIdx = parseInt(String(ga(dot, 'data-turn-index') ?? ''), 10);
+            turnNum = Number.isInteger(rawIdx) && rawIdx >= 0 ? rawIdx + 1 : i + 1;
+          }
+          setA(dot, 'data-ag-nav-label', `#${turnNum}`);
+          togA(dot, 'data-ag-nav-milestone', turnNum % 5 === 0);
+        }
+      });
+    }
     function syncNavRails() {
       if (isDead() || !doc?.querySelectorAll) return;
       pruneUnsubs(navRailUnsubscribers, false, boundNavRails);
       const rails = qa(doc, '[data-testid="conversation-navigator"]'), PO = { passive: true };
       for (let i = 0; i < rails.length; i++) {
         const rail = rails[i];
+        syncNavRailRulerAttrs(rail);
         if (boundNavRails.has(rail) || typeof rail.addEventListener !== 'function') continue;
         boundNavRails.add(rail);
         let trigBtn = qs(rail, S_TRIG) || null;
@@ -1555,7 +1577,7 @@ outlineItemBtnByIdx.clear(); activeOvRun.clear(); lastOutModRes = lastOutModRail
 if (doc?.querySelectorAll) {
 mut(() => {
 qa(doc, '.ag-cs-code-fold-btn,.ag-cs-nav-outline-popover,.ag-cs-nav-outline-trigger,.ag-cs-sb-more-wrap').forEach((n) => n.remove());
-for (const k of 'cs-code-folded|cs-code-sticky|perm-selected|perm-sandbox-sep|sub-running|sub-sec-running|overview-running|sp-running|sb-more-hidden|sb-more-item|scrolling|ov-sec-anim|cs-settings-dlg|cs-settings-nav|cs-nav-active'.split('|')) {
+for (const k of 'cs-code-folded|cs-code-sticky|perm-selected|perm-sandbox-sep|sub-running|sub-sec-running|overview-running|sp-running|sb-more-hidden|sb-more-item|scrolling|ov-sec-anim|cs-settings-dlg|cs-settings-nav|cs-nav-active|nav-label|nav-milestone|nav-dense'.split('|')) {
 const a = 'data-ag-' + k; qa(doc, `[${a}]`).forEach((el) => ra(el, a));
 }
 qa(doc, `[${A_QA}]`).forEach((el) => { ra(el, A_QA); delete el._agQueuedActTimer; });
