@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
 import { createTurnQuotaLedger } from '../backend/turn-quota-ledger.mjs';
 import {
   buildPreviewAfterglowPayload,
@@ -357,5 +360,80 @@ test('TurnQuotaLedger: persists across full App quit/relaunch, triggers afterglo
     ledgerRun3.getPendingResetEvent('user@example.com', false, tAfterRelaunch + 5 * 60_000),
     null,
     'Already-acked reset cycle should not replay on immediate second relaunch'
+  );
+});
+
+test('TurnQuotaLedger & overlay.css: detects 5h reset even when immediately followed by 6% usage, and fullscreen stage avoids contain:strict / screen blend clipping', () => {
+  const ledger = createTurnQuotaLedger({ loadState: null, saveState: null });
+  const t0 = Date.parse('2026-12-23T02:00:00.000Z');
+  const reset5hOld = '2026-12-23T06:00:00.000Z';
+  const reset5hNew = '2026-12-23T11:30:00.000Z';
+  const resetWk = '2026-12-27T02:00:00.000Z';
+
+  // 旧周期消费了 14.7%
+  ledger.observe({
+    accountName: 'active@example.com',
+    quotaPoolsMap: new Map([
+      [
+        'Gemini',
+        {
+          poolKey: 'Gemini',
+          family: 'Gemini',
+          usedPct: 14.7,
+          remainingPct: 85.3,
+          resetTime: reset5hOld,
+          weeklyUsedPct: 40,
+          weeklyRemainingPct: 60,
+          weeklyResetTime: resetWk,
+          cycle5h: { costUsd: 3.4 },
+          cycleWeekly: { costUsd: 40 },
+        },
+      ],
+    ]),
+    hasOfficialData: true,
+    nowMs: t0,
+  });
+
+  // 5h 重置后第一拍前已经聊了一句（消耗 6.2%，还剩 93.8%），resetTime 推进 5.5h -> 依然必须命中重置
+  ledger.observe({
+    accountName: 'active@example.com',
+    quotaPoolsMap: new Map([
+      [
+        'Gemini',
+        {
+          poolKey: 'Gemini',
+          family: 'Gemini',
+          usedPct: 6.2,
+          remainingPct: 93.8,
+          resetTime: reset5hNew,
+          weeklyUsedPct: 41.5,
+          weeklyRemainingPct: 58.5,
+          weeklyResetTime: resetWk,
+          cycle5h: { costUsd: 1.2 },
+          cycleWeekly: { costUsd: 41.2 },
+        },
+      ],
+    ]),
+    hasOfficialData: true,
+    nowMs: t0 + 4.5 * 3600_000,
+  });
+
+  const ev = ledger.getPendingResetEvent('active@example.com', false, t0 + 4.5 * 3600_000);
+  assert.ok(ev, '5h reset followed by immediate 6.2% usage must still trigger afterglow');
+  assert.equal(ev.kind, '5h');
+  assert.deepEqual(ev.metricKeys, ['gemini_5h']);
+
+  // 验证全屏舞台 CSS 显式占满 100vw/100vh 且不设 contain:strict 或 mix-blend-mode:screen
+  const here = dirname(fileURLToPath(import.meta.url));
+  const css = readFileSync(join(here, '../src/styles/overlay.css'), 'utf8');
+  const stageIdx = css.indexOf('.wm-fs-wing-stage {');
+  assert.ok(stageIdx >= 0, 'overlay.css must define .wm-fs-wing-stage');
+  const fsBlock = css.slice(stageIdx);
+  assert.ok(fsBlock.includes('width: 100vw;') && fsBlock.includes('height: 100vh;'));
+  assert.equal(fsBlock.includes('contain: strict'), false, 'Fullscreen stage must not use contain: strict');
+  assert.equal(
+    fsBlock.includes('mix-blend-mode: screen'),
+    false,
+    'Fullscreen stage inside isolated Shadow DOM portal must not rely on mix-blend-mode: screen'
   );
 });

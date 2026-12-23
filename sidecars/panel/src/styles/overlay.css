@@ -1502,16 +1502,20 @@
 /* ============================================================================
  * 全屏《羽翼余晖 (Fullscreen Wing Afterglow)》光学舞台
  * 以顶部胶囊实时坐标 (--wing-ox, --wing-oy) 为最亮光心，向整个 Antigravity App 全屏渐暗展翼
+ * 注意：显式使用 100vw/100vh 且不设 contain:strict / mix-blend-mode:screen，
+ * 避免在 0x0 传送门 Shadow Host 的独立层叠上下文中被 Chromium 裁切或混合失效。
  * ============================================================================ */
 .wm-fs-wing-stage {
   --wing-ox: 78vw;
   --wing-oy: 18px;
   position: fixed;
-  inset: 0;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
   pointer-events: none;
   overflow: hidden;
   z-index: 2147483020;
-  contain: strict;
 }
 
 .wm-fs-wing-stage[hidden] {
@@ -1523,8 +1527,7 @@
   position: absolute;
   inset: 0;
   opacity: 0;
-  mix-blend-mode: screen;
-  will-change: opacity, transform;
+  will-change: opacity;
 }
 
 /* 2. 胶囊位置最亮星辉光核 */
@@ -1532,13 +1535,12 @@
   position: absolute;
   left: var(--wing-ox);
   top: var(--wing-oy);
-  width: 340px;
-  height: 120px;
+  width: 380px;
+  height: 136px;
   border-radius: 999px;
   transform: translate(-50%, -44%) scale(0.35);
   opacity: 0;
   filter: blur(22px);
-  mix-blend-mode: screen;
   will-change: transform, opacity;
 }
 
@@ -1547,10 +1549,9 @@
   position: absolute;
   top: calc(var(--wing-oy) - 36px);
   width: 96vw;
-  height: 68vh;
+  height: 70vh;
   opacity: 0;
-  filter: blur(36px);
-  mix-blend-mode: screen;
+  filter: blur(34px);
   will-change: transform, opacity;
 }
 
@@ -1578,19 +1579,18 @@
   border-radius: 50%;
   transform: translate(-50%, -50%) scale(0.04);
   opacity: 0;
-  mix-blend-mode: screen;
   will-change: transform, opacity;
 }
 
 /* --- 全屏 5h 冰蓝极光版（3.4s） --- */
 .wm-fs-wing-stage.is-active[data-wing-afterglow='5h'] .wm-fs-wing-veil {
   background: radial-gradient(
-    ellipse 145% 118% at var(--wing-ox) var(--wing-oy),
-    rgba(224, 242, 254, 0.52) 0%,
-    rgba(125, 211, 252, 0.36) 13%,
-    rgba(59, 130, 246, 0.22) 34%,
-    rgba(37, 99, 235, 0.11) 60%,
-    rgba(29, 78, 216, 0.045) 84%,
+    ellipse 148% 120% at var(--wing-ox) var(--wing-oy),
+    rgba(224, 242, 254, 0.58) 0%,
+    rgba(125, 211, 252, 0.4) 14%,
+    rgba(59, 130, 246, 0.25) 36%,
+    rgba(37, 99, 235, 0.13) 62%,
+    rgba(29, 78, 216, 0.055) 84%,
     rgba(15, 23, 42, 0) 100%
   );
   animation: wm-fs-veil-5h 3.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
@@ -1599,8 +1599,8 @@
 .wm-fs-wing-stage.is-active[data-wing-afterglow='5h'] .wm-fs-wing-core {
   background: radial-gradient(
     ellipse at 50% 50%,
-    rgba(240, 249, 255, 0.92) 0%,
-    rgba(125, 211, 252, 0.62) 42%,
+    rgba(240, 249, 255, 0.94) 0%,
+    rgba(125, 211, 252, 0.68) 42%,
     rgba(56, 189, 248, 0) 78%
   );
   animation: wm-fs-core-5h 3.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
@@ -1609,10 +1609,10 @@
 .wm-fs-wing-stage.is-active[data-wing-afterglow='5h'] .wm-fs-wing-arm-left {
   background: radial-gradient(
     ellipse 96% 84% at 96% 10%,
-    rgba(224, 242, 254, 0.66) 0%,
-    rgba(125, 211, 252, 0.42) 26%,
-    rgba(59, 130, 246, 0.2) 56%,
-    rgba(37, 99, 235, 0.05) 80%,
+    rgba(224, 242, 254, 0.72) 0%,
+    rgba(125, 211, 252, 0.46) 26%,
+    rgba(59, 130, 246, 0.24) 56%,
+    rgba(37, 99, 235, 0.06) 80%,
     rgba(37, 99, 235, 0) 100%
   );
   animation: wm-fs-arm-left-5h 3.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
@@ -1621,10 +1621,10 @@
 .wm-fs-wing-stage.is-active[data-wing-afterglow='5h'] .wm-fs-wing-arm-right {
   background: radial-gradient(
     ellipse 96% 84% at 4% 10%,
-    rgba(224, 242, 254, 0.66) 0%,
-    rgba(125, 211, 252, 0.42) 26%,
-    rgba(59, 130, 246, 0.2) 56%,
-    rgba(37, 99, 235, 0.05) 80%,
+    rgba(224, 242, 254, 0.72) 0%,
+    rgba(125, 211, 252, 0.46) 26%,
+    rgba(59, 130, 246, 0.24) 56%,
+    rgba(37, 99, 235, 0.06) 80%,
     rgba(37, 99, 235, 0) 100%
   );
   animation: wm-fs-arm-right-5h 3.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
@@ -1634,9 +1634,9 @@
   background: radial-gradient(
     circle at 50% 50%,
     rgba(56, 189, 248, 0) 56%,
-    rgba(125, 211, 252, 0.24) 68%,
-    rgba(224, 242, 254, 0.34) 73%,
-    rgba(59, 130, 246, 0.14) 80%,
+    rgba(125, 211, 252, 0.28) 68%,
+    rgba(224, 242, 254, 0.38) 73%,
+    rgba(59, 130, 246, 0.16) 80%,
     rgba(59, 130, 246, 0) 90%
   );
   animation: wm-fs-wave-expand 2.6s cubic-bezier(0.18, 0.88, 0.28, 1) 0.05s forwards;
@@ -1645,12 +1645,12 @@
 /* --- 全屏周限紫金极夜版（4.4s + 二次振翼余波） --- */
 .wm-fs-wing-stage.is-active[data-wing-afterglow='weekly'] .wm-fs-wing-veil {
   background: radial-gradient(
-    ellipse 152% 124% at var(--wing-ox) var(--wing-oy),
-    rgba(254, 243, 199, 0.56) 0%,
-    rgba(216, 180, 254, 0.44) 14%,
-    rgba(168, 85, 247, 0.27) 35%,
-    rgba(129, 140, 248, 0.14) 60%,
-    rgba(91, 33, 182, 0.06) 84%,
+    ellipse 154% 126% at var(--wing-ox) var(--wing-oy),
+    rgba(254, 243, 199, 0.62) 0%,
+    rgba(216, 180, 254, 0.48) 14%,
+    rgba(168, 85, 247, 0.3) 36%,
+    rgba(129, 140, 248, 0.16) 62%,
+    rgba(91, 33, 182, 0.07) 84%,
     rgba(15, 23, 42, 0) 100%
   );
   animation: wm-fs-veil-weekly 4.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
@@ -1660,8 +1660,8 @@
   background: radial-gradient(
     ellipse at 50% 50%,
     rgba(255, 251, 235, 0.96) 0%,
-    rgba(216, 180, 254, 0.72) 40%,
-    rgba(168, 85, 247, 0.28) 66%,
+    rgba(216, 180, 254, 0.76) 40%,
+    rgba(168, 85, 247, 0.32) 66%,
     rgba(129, 140, 248, 0) 84%
   );
   animation: wm-fs-core-weekly 4.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
@@ -1670,10 +1670,10 @@
 .wm-fs-wing-stage.is-active[data-wing-afterglow='weekly'] .wm-fs-wing-arm-left {
   background: radial-gradient(
     ellipse 98% 88% at 96% 10%,
-    rgba(254, 243, 199, 0.66) 0%,
-    rgba(216, 180, 254, 0.5) 24%,
-    rgba(168, 85, 247, 0.28) 52%,
-    rgba(96, 165, 250, 0.1) 76%,
+    rgba(254, 243, 199, 0.72) 0%,
+    rgba(216, 180, 254, 0.56) 24%,
+    rgba(168, 85, 247, 0.32) 52%,
+    rgba(96, 165, 250, 0.12) 76%,
     rgba(96, 165, 250, 0) 100%
   );
   animation: wm-fs-arm-left-weekly 4.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
@@ -1682,10 +1682,10 @@
 .wm-fs-wing-stage.is-active[data-wing-afterglow='weekly'] .wm-fs-wing-arm-right {
   background: radial-gradient(
     ellipse 98% 88% at 4% 10%,
-    rgba(254, 243, 199, 0.66) 0%,
-    rgba(216, 180, 254, 0.5) 24%,
-    rgba(168, 85, 247, 0.28) 52%,
-    rgba(96, 165, 250, 0.1) 76%,
+    rgba(254, 243, 199, 0.72) 0%,
+    rgba(216, 180, 254, 0.56) 24%,
+    rgba(168, 85, 247, 0.32) 52%,
+    rgba(96, 165, 250, 0.12) 76%,
     rgba(96, 165, 250, 0) 100%
   );
   animation: wm-fs-arm-right-weekly 4.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
@@ -1695,9 +1695,9 @@
   background: radial-gradient(
     circle at 50% 50%,
     rgba(168, 85, 247, 0) 54%,
-    rgba(192, 132, 252, 0.28) 66%,
-    rgba(254, 243, 199, 0.38) 72%,
-    rgba(129, 140, 248, 0.18) 80%,
+    rgba(192, 132, 252, 0.32) 66%,
+    rgba(254, 243, 199, 0.42) 72%,
+    rgba(129, 140, 248, 0.2) 80%,
     rgba(129, 140, 248, 0) 90%
   );
   animation: wm-fs-wave-expand 2.8s cubic-bezier(0.18, 0.88, 0.28, 1) 0.05s forwards;
@@ -1707,9 +1707,9 @@
   background: radial-gradient(
     circle at 50% 50%,
     rgba(168, 85, 247, 0) 58%,
-    rgba(167, 139, 250, 0.22) 70%,
-    rgba(216, 180, 254, 0.26) 75%,
-    rgba(56, 189, 248, 0.12) 82%,
+    rgba(167, 139, 250, 0.26) 70%,
+    rgba(216, 180, 254, 0.3) 75%,
+    rgba(56, 189, 248, 0.14) 82%,
     rgba(56, 189, 248, 0) 92%
   );
   animation: wm-fs-wave-expand 2.7s cubic-bezier(0.18, 0.88, 0.28, 1) 1.05s forwards;

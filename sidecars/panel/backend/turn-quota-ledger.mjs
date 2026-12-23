@@ -520,16 +520,19 @@ export function createTurnQuotaLedger({
             (cycleCost + 0.05 < st.lastCycleCost || usedPct < 1.0);
 
           if (st.lastUsedPct !== null) {
+            // 判据 1：官方 resetTime 向后推进超过 30min，且上周期有过消费、新周期明显回落（兼容重置后立即发消息消耗 5-15%）
             const restoredAfterShift =
               resetAdvanced &&
-              st.lastUsedPct >= 1.5 &&
-              (usedPct <= 5 || st.lastUsedPct - usedPct >= 15);
+              st.lastUsedPct >= 0.5 &&
+              (usedPct <= 15 || st.lastUsedPct - usedPct >= 8);
+            // 判据 2：已跨过上周期记录的重置时刻，且上周期有过消费、新周期回到低位/满血（兼容新周期 resetTime 暂空）
             const crossedDueReset =
               st.lastResetMs > 0 &&
               nowMs >= st.lastResetMs - 60_000 &&
-              st.lastUsedPct >= 1.5 &&
-              usedPct <= 2;
-            const fullRefillJump = st.lastUsedPct >= 20 && usedPct <= 0.5;
+              st.lastUsedPct >= 0.5 &&
+              usedPct <= 10;
+            // 判据 3：显著满血跳变兜底（兼容无 resetTime 字段的池子，同时拦截小幅退租回弹）
+            const fullRefillJump = st.lastUsedPct >= 10 && usedPct <= 1.0;
             if (restoredAfterShift || crossedDueReset || fullRefillJump) {
               const cycleBucket =
                 resetMs > 0

@@ -212,24 +212,25 @@ export function createQuotaResetTracker() {
           continue;
         }
 
-        // 判据 A：官方重置时间向后推进超过 30 分钟且剩余额度回满或显著回升
+        // 判据 A：官方重置时间向后推进超过 30 分钟且上周期有过消费、新周期回满或明显回升（兼容重置后立刻消耗）
         const resetAdvanced =
           prev.resetMs > 0 &&
           curResetMs > 0 &&
           curResetMs - prev.resetMs > RESET_SHIFT_THRESHOLD_MS;
         const restoredAfterShift =
           resetAdvanced &&
-          (curRemPct >= 95 || (curRemPct - prev.remPct >= 15 && prev.remPct < 99.5));
+          prev.remPct <= 99.5 &&
+          (curRemPct >= 85 || curRemPct - prev.remPct >= 8);
 
-        // 判据 B：当前时间已跨过原重置时间点且额度由不满恢复至 >= 98%
+        // 判据 B：当前时间已跨过原重置时间点且额度由不满恢复至 >= 90%
         const crossedDueReset =
           prev.resetMs > 0 &&
           nowMs >= prev.resetMs - 60_000 &&
-          prev.remPct < 95 &&
-          curRemPct >= 98;
+          prev.remPct <= 99.5 &&
+          curRemPct >= 90;
 
         // 判据 C：显著满血跳变兜底（防止个别池缺少 resetTime 时漏报，且避免小额退租回弹误触）
-        const fullRefillJump = prev.remPct <= 80 && curRemPct >= 99.5;
+        const fullRefillJump = prev.remPct <= 90 && curRemPct >= 99;
 
         if (restoredAfterShift || crossedDueReset || fullRefillJump) {
           const cycleBucket =

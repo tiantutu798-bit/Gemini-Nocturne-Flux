@@ -12705,24 +12705,25 @@ function createQuotaResetTracker() {
           continue;
         }
 
-        // 判据 A：官方重置时间向后推进超过 30 分钟且剩余额度回满或显著回升
+        // 判据 A：官方重置时间向后推进超过 30 分钟且上周期有过消费、新周期回满或明显回升（兼容重置后立刻消耗）
         const resetAdvanced =
           prev.resetMs > 0 &&
           curResetMs > 0 &&
           curResetMs - prev.resetMs > RESET_SHIFT_THRESHOLD_MS;
         const restoredAfterShift =
           resetAdvanced &&
-          (curRemPct >= 95 || (curRemPct - prev.remPct >= 15 && prev.remPct < 99.5));
+          prev.remPct <= 99.5 &&
+          (curRemPct >= 85 || curRemPct - prev.remPct >= 8);
 
-        // 判据 B：当前时间已跨过原重置时间点且额度由不满恢复至 >= 98%
+        // 判据 B：当前时间已跨过原重置时间点且额度由不满恢复至 >= 90%
         const crossedDueReset =
           prev.resetMs > 0 &&
           nowMs >= prev.resetMs - 60_000 &&
-          prev.remPct < 95 &&
-          curRemPct >= 98;
+          prev.remPct <= 99.5 &&
+          curRemPct >= 90;
 
         // 判据 C：显著满血跳变兜底（防止个别池缺少 resetTime 时漏报，且避免小额退租回弹误触）
-        const fullRefillJump = prev.remPct <= 80 && curRemPct >= 99.5;
+        const fullRefillJump = prev.remPct <= 90 && curRemPct >= 99;
 
         if (restoredAfterShift || crossedDueReset || fullRefillJump) {
           const cycleBucket =
@@ -22932,6 +22933,7 @@ function mountWindowOverlay() {
   const shellMountedAtMs = Date.now();
   const ackedResetEventIds = new Set();
   let pendingAfterglowTimer = null;
+  let queuedResetPlayback = null; // { payload, ackEventId, accountName }
   const quotaResetTracker = createQuotaResetTracker();
   const wingAfterglow = mountCapsuleWingAfterglow(capsuleBtn, {
     portalRoot: portalShadow,
@@ -22951,24 +22953,44 @@ function mountWindowOverlay() {
     }).catch(() => {});
   }
 
-  function scheduleQuotaResetAfterglow(payload, { ackEventId = '', accountName = '' } = {}) {
-    if (!payload || disposed) return;
-    const elapsedSinceMount = Date.now() - shellMountedAtMs;
-    const playNow = () => {
+  function flushQueuedQuotaAfterglow(delayMs = 0) {
+    if (disposed || !queuedResetPlayback) return;
+    if (document.hidden || !capsuleBtn.isConnected) return;
+    const item = queuedResetPlayback;
+    const run = () => {
       pendingAfterglowTimer = null;
-      if (disposed) return;
-      const played = wingAfterglow.trigger(payload);
-      if (played && ackEventId) {
-        acknowledgeQuotaReset(ackEventId, accountName);
+      if (disposed || !queuedResetPlayback) return;
+      if (document.hidden || !capsuleBtn.isConnected) return;
+      const cur = queuedResetPlayback;
+      const played = wingAfterglow.trigger(cur.payload);
+      if (!played) return;
+      queuedResetPlayback = null;
+      if (cur.ackEventId) {
+        ackedResetEventIds.add(cur.ackEventId);
+        acknowledgeQuotaReset(cur.ackEventId, cur.accountName);
       }
     };
-    // 刚重新启动 Antigravity 进来的前 2 秒内，稍缓 650ms 等主窗口与胶囊坐标稳定后再全屏绽放
-    if (elapsedSinceMount < 2000) {
-      if (pendingAfterglowTimer) clearTimeout(pendingAfterglowTimer);
-      pendingAfterglowTimer = setTimeout(playNow, 650);
-    } else {
-      playNow();
+    if (pendingAfterglowTimer) {
+      clearTimeout(pendingAfterglowTimer);
+      pendingAfterglowTimer = null;
     }
+    if (delayMs > 0) {
+      pendingAfterglowTimer = setTimeout(run, delayMs);
+    } else if (item) {
+      run();
+    }
+  }
+
+  function scheduleQuotaResetAfterglow(payload, { ackEventId = '', accountName = '' } = {}) {
+    if (!payload || disposed) return;
+    if (ackEventId && ackedResetEventIds.has(ackEventId)) return;
+    queuedResetPlayback = { payload, ackEventId, accountName };
+    if (document.hidden || !capsuleBtn.isConnected) {
+      // 窗口在后台或胶囊未挂载完毕时暂存，绝不提前标记已读或静默吞掉；等切回前台可见时再绽放
+      return;
+    }
+    const elapsedSinceMount = Date.now() - shellMountedAtMs;
+    flushQueuedQuotaAfterglow(elapsedSinceMount < 2000 ? 650 : 0);
   }
 
   const initialSettings = telemetryStore.getState().telemetry?.settings;
@@ -24079,13 +24101,14 @@ function mountWindowOverlay() {
       backendPendingReset.eventId &&
       !ackedResetEventIds.has(backendPendingReset.eventId)
     ) {
-      ackedResetEventIds.add(backendPendingReset.eventId);
       scheduleQuotaResetAfterglow(backendPendingReset, {
         ackEventId: backendPendingReset.eventId,
         accountName: backendPendingReset.accountName || '',
       });
     } else if (liveTrackerEvent && !wingAfterglow.isPlaying()) {
       scheduleQuotaResetAfterglow(liveTrackerEvent);
+    } else if (queuedResetPlayback && !document.hidden && capsuleBtn.isConnected) {
+      flushQueuedQuotaAfterglow(350);
     }
 
     const updateMode = normalizeClientUpdateMode(
@@ -24277,6 +24300,7 @@ function mountWindowOverlay() {
       uiStore.setState({ monitorVisible: popoverOpen });
       if (multiOpen) renderCapsuleTelemetry();
       syncHostRouteIfChanged();
+      flushQueuedQuotaAfterglow(450);
       void fetchTelemetry({ force: false });
     }
   };
@@ -24505,6 +24529,7 @@ function mountWindowOverlay() {
         clearTimeout(pendingAfterglowTimer);
         pendingAfterglowTimer = null;
       }
+      queuedResetPlayback = null;
       wingAfterglow.dispose();
       quotaResetTracker.reset();
       stopPolling();
