@@ -487,25 +487,25 @@ test('15. 输入框/模型弹窗单道暖金亮丝、苹果同心圆角、选中
   assert.ok(css.includes('border-radius:14px!important'), 'effort slider card missing 14px rounded glass style');
 });
 
-test('16. 底部冷调 66% 纯柔雾 + 方案 ④ 极夜北极光丝幕（零土黄、零斜点、28 颗针尖边缘微星、视差与休眠）', () => {
+test('16. 底部冷调 88% 纯柔雾 + 方案 ④ 极夜北极光丝幕 + 多层物理水波纹（点击/划选尾波、零斜点、休眠）', () => {
   const hostSrc = fs.readFileSync(path.join(ROOT, 'home-ripple-host.js'), 'utf8');
   const coreSrc = fs.readFileSync(path.join(ROOT, 'ripple-core.js'), 'utf8');
   const auraSrc = fs.readFileSync(path.join(ROOT, 'conv-aura.js'), 'utf8');
   const css = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
   const panelSrc = fs.readFileSync(path.join(ROOT, 'src/runtime/flux-settings-panel.js'), 'utf8');
 
-  // 底部极光 66% 冷调纯柔雾验证（零斜点、零暖黄段）
+  // 底部极光 88% 冷调纯柔雾验证（零斜点、零暖黄段）
   assert.ok(coreSrc.includes('da = 0.;'), 'conv aura shader must disable harsh halftone dot-matrix mesh');
   assert.ok(coreSrc.includes('vec3 ice=vec3(.22,.72,.96)'), 'conv aura prismLoop must use pure cool ice-blue/indigo tones');
   assert.ok(auraSrc.includes('CONV_AURA_HEIGHT_RATIO = 0.24') && auraSrc.includes('height:24%'), 'conv aura height should converge to 24%');
-  assert.ok(css.includes('.ag-cs-conv-aura-host{position:absolute;inset:auto 0 0;height:24%;z-index:0;overflow:hidden;pointer-events:none;opacity:.66;'), 'conv aura host must use 66% soft-mist opacity and 24% height');
+  assert.ok(css.includes('.ag-cs-conv-aura-host{position:absolute;inset:auto 0 0;height:24%;z-index:0;overflow:hidden;pointer-events:none;opacity:.88;'), 'conv aura host must use 88% soft-mist opacity and 24% height');
 
-  // 方案 ④ 极夜北极光丝幕源码与样式验证
+  // 方案 ④ 极夜北极光丝幕 + 多层水波纹源码与样式验证
   assert.ok(!hostSrc.includes('createGlyphField'), 'home-ripple-host must not invoke ASCII createGlyphField');
   assert.ok(!hostSrc.includes('ag-cs-ripple-canvas'), 'home-ripple-host must not mount ASCII character canvas');
-  assert.ok(hostSrc.includes('nordic-mist') && hostSrc.includes('nf-sd-nordic-curtain') && hostSrc.includes('nf-sd-nordic-sheen'), 'missing Subtle Nordic Mist curtain & sheen layers');
-  assert.ok(css.includes('.nf-sd-nordic-curtain') && css.includes('.nf-sd-nordic-sheen') && css.includes('@keyframes nf-sd-nordic-a'), 'style.css missing Nordic Mist rules');
-  assert.ok(panelSrc.includes('首页极夜北极光丝幕') && panelSrc.includes('对话页极夜北极光丝幕'), 'settings panel missing updated Nordic Mist labels');
+  assert.ok(hostSrc.includes('nordic-mist') && hostSrc.includes('nf-sd-nordic-curtain') && hostSrc.includes('nf-sd-ripple-wave'), 'missing Subtle Nordic Mist curtain & multi-ring water ripple');
+  assert.ok(css.includes('.nf-sd-ripple-wave') && css.includes('.nf-sd-w-core') && css.includes('.nf-sd-w-3') && css.includes('@keyframes nf-sd-w-expand-3'), 'style.css missing multi-wave organic water ripple rules');
+  assert.ok(panelSrc.includes('首页极夜北极光丝幕') && panelSrc.includes('88% 纯柔雾'), 'settings panel missing updated Nordic Mist & 88% mist labels');
 
   // 校验打包后的核心样式切片确实包含极夜北极光丝幕与动画
   const cssPack = require(path.join(ROOT, 'src/compiler/css-pack.cjs'));
@@ -669,11 +669,30 @@ test('16. 底部冷调 66% 纯柔雾 + 方案 ④ 极夜北极光丝幕（零土
     const sTf = m.host.querySelector('.nf-sd-stars-layer').style.transform;
     assert.ok(cTf.includes('10.00px') && sTf.includes('15.00px'), `unexpected 3D parallax transforms: ${cTf} / ${sTf}`);
 
-    // 3) 左键点击空白区绽放冷光星尘波纹并触发首页吉祥物回调
+    // 3) 左键点击空白区绽放四层物理水波纹（1 柔核 + 3 错相柔焦波峰环）并触发首页吉祥物回调
     const onPress = homeEl._listeners.get('pointerdown');
+    const onUp = homeEl._listeners.get('pointerup');
     onPress({ button: 0, clientX: 600, clientY: 400, target: homeEl });
-    assert.equal(m.host.querySelectorAll('.nf-sd-click-ring').length, 1, 'click must spawn cool mist ripple ring');
+    const waves = m.host.querySelectorAll('.nf-sd-ripple-wave');
+    assert.equal(waves.length, 1, 'click must spawn multi-ring water ripple');
+    assert.equal(waves[0].querySelectorAll('.nf-sd-w-core').length, 1, 'water ripple must contain soft splash core');
+    assert.equal(waves[0].querySelectorAll('.nf-sd-w-ring').length, 3, 'water ripple must contain 3 staggered wave rings');
     assert.equal(mascotPresses, 1, 'home click must still notify mascot callback');
+
+    // 3b) 按住划选拖动超过阈值且过节流时间 -> 漾起轻柔水面尾波；松开后不再产生尾波
+    const origPerfNow = performance.now;
+    let fakeT = origPerfNow.call(performance) + 300;
+    performance.now = () => fakeT;
+    try {
+      onMove({ clientX: 720, clientY: 420, buttons: 1, target: homeEl });
+      assert.equal(m.host.querySelectorAll('.nf-sd-wave-wake').length, 1, 'dragging selection must spawn soft water wake ripple');
+      onUp();
+      fakeT += 300;
+      onMove({ clientX: 860, clientY: 440, buttons: 0, target: homeEl });
+      assert.equal(m.host.querySelectorAll('.nf-sd-wave-wake').length, 1, 'moving after pointerup must not spawn wake ripples');
+    } finally {
+      performance.now = origPerfNow;
+    }
 
     // 4) 切入对话页：自动切换 conv 模式、默认标准浓度 0.86、流式生成时自动休眠
     homeEl.remove();

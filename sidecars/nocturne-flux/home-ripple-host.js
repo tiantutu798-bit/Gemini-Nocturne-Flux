@@ -10,7 +10,7 @@
   const CA = 'data-ag-cs-conv-ripple', HHA = 'data-ag-cs-conv-ripple-host', LA = 'data-conv-level', WB = 'data-ag-cs-win-blur';
   const PP_OPEN = 'data-ag-pp-open', SL = 'data-ripple-sleep', TONE_A = 'data-nf-sd-tone';
   const SB = 'aside,[data-side-panel-body]', GCLS = 'ag-cs-brand-glow nf-sd-horizon-glow', GTID = 'onboarding-brand-glow';
-  const MAX_RINGS = 5, RING_MS = 940, SWELL_MS = 900, IDLE_MS = 1250;
+  const MAX_RINGS = 6, RING_MS = 2050, WAKE_MS = 1120, WAKE_DIST = 78, WAKE_GAP_MS = 135, SWELL_MS = 900, IDLE_MS = 1250;
   // 对话页默认 subtle 精确对齐预览「标准 0.86」，护眼清晰且质感恰到好处
   const CONV_SCALE = { off: 0, subtle: 0.86, medium: 0.94, full: 1 };
 
@@ -142,6 +142,8 @@
     const bindR = (el, m, add) => {
       const fn = add ? 'addEventListener' : 'removeEventListener', o = add ? { passive: true } : undefined;
       el[fn]('pointerdown', m.onPress, o);
+      if (m.onUp) el[fn]('pointerup', m.onUp, o);
+      if (m.onUp) el[fn]('pointercancel', m.onUp, o);
       if (m.onMove) el[fn]('pointermove', m.onMove, o);
       if (m.onLeave) el[fn]('pointerleave', m.onLeave, o);
     };
@@ -236,6 +238,7 @@
       let stage = null, glowEl = null, curtainLayer = null, starsLayer = null, ringsEl = null;
       let rafId = 0, swellT = 0, wb = false, slp = false, cRect = null, cRectAt = 0;
       let tx = 0, ty = 0, cx = 0, cy = 0, lastMoveAt = 0;
+      let downOn = false, wakeX = 0, wakeY = 0, lastWakeAt = 0;
       const ringTimers = new Set();
 
       const st = {
@@ -318,14 +321,29 @@
         while (ringsEl.childNodes && ringsEl.childNodes.length >= MAX_RINGS) {
           ringsEl.firstChild?.remove?.();
         }
-        const ring = mkEl(d, 'span', variant === 'liftoff' ? 'nf-sd-click-ring nf-sd-ring-liftoff' : 'nf-sd-click-ring');
-        ring.style.left = `${x.toFixed(1)}px`;
-        ring.style.top = `${y.toFixed(1)}px`;
-        ringsEl.appendChild(ring);
+        const isWake = variant === 'wake';
+        const cls = variant === 'liftoff'
+          ? 'nf-sd-ripple-wave nf-sd-wave-liftoff'
+          : isWake
+            ? 'nf-sd-ripple-wave nf-sd-wave-wake'
+            : 'nf-sd-ripple-wave';
+        const wave = mkEl(d, 'span', cls);
+        wave.style.left = `${x.toFixed(1)}px`;
+        wave.style.top = `${y.toFixed(1)}px`;
+        if (isWake) {
+          wave.appendChild(mkEl(d, 'span', 'nf-sd-w-ring'));
+        } else {
+          wave.appendChild(mkEl(d, 'span', 'nf-sd-w-core'));
+          wave.appendChild(mkEl(d, 'span', 'nf-sd-w-ring nf-sd-w-1'));
+          wave.appendChild(mkEl(d, 'span', 'nf-sd-w-ring nf-sd-w-2'));
+          wave.appendChild(mkEl(d, 'span', 'nf-sd-w-ring nf-sd-w-3'));
+        }
+        ringsEl.appendChild(wave);
+        const ttl = isWake ? WAKE_MS : RING_MS;
         const tid = ST(() => {
           ringTimers.delete(tid);
-          ring.remove();
-        }, RING_MS);
+          wave.remove();
+        }, ttl);
         if (tid) ringTimers.add(tid);
       }
 
@@ -414,12 +432,25 @@
         if (isC() && isIgnC(ev.target, false)) return;
         const r = rectAt(now);
         if (!r || !(r.width > 0) || !(r.height > 0)) return;
-        const nx = cl(((ev.clientX - r.left) / r.width) * 2 - 1, -1, 1);
-        const ny = cl(((ev.clientY - r.top) / r.height) * 2 - 1, -1, 1);
+        const lx = ev.clientX - r.left, ly = ev.clientY - r.top;
+        const nx = cl((lx / r.width) * 2 - 1, -1, 1);
+        const ny = cl((ly / r.height) * 2 - 1, -1, 1);
         tx = nx; ty = ny; lastMoveAt = now;
         kickParallax();
+        // 按住划选文字/滑动指针时，轻柔漾起指尖划水微波，告别僵硬死板光圈
+        const btnDown = typeof ev.buttons === 'number' ? (ev.buttons & 1) === 1 : downOn;
+        if (downOn && !btnDown) downOn = false;
+        if (downOn && now - lastWakeAt >= WAKE_GAP_MS) {
+          const dx = lx - wakeX, dy = ly - wakeY;
+          if (dx * dx + dy * dy >= WAKE_DIST * WAKE_DIST) {
+            wakeX = lx; wakeY = ly; lastWakeAt = now;
+            spawnRing(cl(lx, 0, r.width), cl(ly, 0, r.height), 'wake');
+          }
+        }
       };
+      st.onUp = () => { downOn = false; };
       st.onLeave = () => {
+        downOn = false;
         tx = 0; ty = 0; lastMoveAt = nowOf();
         kickParallax();
       };
@@ -428,9 +459,11 @@
         const c = isC();
         if (c && isIgnC(ev.target, true)) return;
         if (!stage) { if (!c) onPointerPressMascot?.(ev.clientX); return; }
-        const r = rectAt(nowOf());
+        const now = nowOf(), r = rectAt(now);
         if (r && r.width > 0 && r.height > 0) {
-          spawnRing(cl(ev.clientX - r.left, 0, r.width), cl(ev.clientY - r.top, 0, r.height));
+          const lx = cl(ev.clientX - r.left, 0, r.width), ly = cl(ev.clientY - r.top, 0, r.height);
+          downOn = true; wakeX = lx; wakeY = ly; lastWakeAt = now;
+          spawnRing(lx, ly);
         }
         if (!c) onPointerPressMascot?.(ev.clientX);
       };
