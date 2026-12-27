@@ -448,6 +448,28 @@ test('14. 侧栏任务 Apple 27 Liquid Glass 呼吸灯 & 完成未读三态（�
     clickHandler({ target: titleB, button: 0 });
     assert.equal(rowB.getAttribute('data-nf-row-state'), 'reading-out');
     assert.equal(rowB.querySelector('.nf-task-done-dot'), null);
+
+    // 6) 右键「标为未读」联动：已读的普通行 A 被宿主插入原生小蓝点（unread-dot 或 Tailwind rounded-full 蓝点），立即恢复静态蓝框且不重复插入第二个蓝点
+    rowA.removeAttribute('data-nf-row-state');
+    const nativeDotA = mkEl('span', { 'data-testid': 'unread-dot', class: 'w-2 h-2 rounded-full bg-primary' });
+    rightA.appendChild(nativeDotA);
+    ctl.sync({ s: true });
+    assert.equal(rowA.getAttribute('data-nf-row-state'), 'done-unread', 'Manually marked-unread row must show blue glass container');
+    assert.equal(nativeDotA.getAttribute('data-nf-native-unread-dot'), '1', 'Native unread dot should receive Liquid Glass polish');
+    assert.equal(rowA.querySelector('.nf-task-done-dot'), null, 'Must not inject duplicate dot when native unread dot already exists');
+
+    // 右键「标为已读」/ 原生蓝点被宿主移除：自动触发 reading-out 退潮并清除原生蓝点修饰属性
+    nativeDotA.remove();
+    ctl.sync({ s: true });
+    assert.equal(rowA.getAttribute('data-nf-row-state'), 'reading-out', 'Removing native unread dot must fade out blue glass');
+
+    // 7) 兜底验证：即使原生蓝点无 data-testid（仅 Tailwind w-2 h-2 rounded-full），以及即使正在选中该行右键标未读，依然稳定亮起静态蓝框
+    const twDotB = mkEl('span', { class: 'inline-block w-2 h-2 rounded-full bg-blue-500' });
+    rightB.appendChild(twDotB);
+    ctl.sync({ s: true });
+    assert.equal(rowB.getAttribute('data-nf-row-state'), 'done-unread', 'Selected row marked unread via context menu must stay blue glass');
+    assert.equal(twDotB.getAttribute('data-nf-native-unread-dot'), '1');
+    assert.ok(rowB.querySelector('.nf-sel-bar'), 'Selected marked-unread row must keep warm amber bar');
   } finally {
     Date.now = origNow;
     ctl?.destroy?.();
