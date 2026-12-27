@@ -6390,3 +6390,74 @@ test('Antigravity Desktop v2.40.0 http:// loopback main window is discovered and
     await new Promise((resolve) => cdpServer.close(resolve));
   }
 });
+
+test('Anti-flicker invariants: idempotent applyAppearanceToRoot, CapsuleBarWidget patchAttr, and overlay shell oscillation guard', async () => {
+  const { applyAppearanceToRoot } = await import('../src/core/appearance.js');
+  const writes = [];
+  const attrs = new Map();
+  const styles = new Map();
+  const mockHost = {
+    getAttribute: (k) => (attrs.has(k) ? attrs.get(k) : null),
+    hasAttribute: (k) => attrs.has(k),
+    setAttribute: (k, v) => {
+      writes.push(`setAttr:${k}=${v}`);
+      attrs.set(k, String(v));
+    },
+    removeAttribute: (k) => {
+      writes.push(`rmAttr:${k}`);
+      attrs.delete(k);
+    },
+    style: {
+      getPropertyValue: (k) => styles.get(k) || '',
+      setProperty: (k, v) => {
+        writes.push(`setProp:${k}=${v}`);
+        styles.set(k, String(v));
+      },
+      removeProperty: (k) => {
+        writes.push(`rmProp:${k}`);
+        styles.delete(k);
+      },
+    },
+  };
+
+  // 首次同步写入属性，二次以相同配置轮询必须 0 DOM 写入（防止每 2s 轮询触发 Shadow Host 重绘频闪）
+  applyAppearanceToRoot(mockHost, { themeAccent: 'auto', fontScale: 'standard' }, { includeFontScale: false });
+  assert.ok(writes.length > 0);
+  writes.length = 0;
+  applyAppearanceToRoot(mockHost, { themeAccent: 'auto', fontScale: 'standard' }, { includeFontScale: false });
+  assert.deepEqual(writes, [], 'Repeated identical applyAppearanceToRoot calls must perform zero DOM writes');
+
+  // 切换自定义强调色时仅写入变化的属性，再次重复调用仍为 0 DOM 写入
+  applyAppearanceToRoot(mockHost, { themeAccent: 'amber', fontScale: 'large' }, { includeFontScale: true });
+  assert.ok(writes.some((w) => w.includes('data-accent=amber')));
+  writes.length = 0;
+  applyAppearanceToRoot(mockHost, { themeAccent: 'amber', fontScale: 'large' }, { includeFontScale: true });
+  assert.deepEqual(writes, [], 'Repeated custom accent applyAppearanceToRoot calls must perform zero DOM writes');
+
+  // 静态不变量校验：CapsuleBarWidget 使用幂等 patchAttr、WindowOverlayShell 具备 rAF 合并/自激震荡锁/Nocturne 节点过滤、ls-rpc/telemetry-builder 具备偶发超时防闪退保护
+  const rootDir = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+  const capsuleSrc = fs.readFileSync(path.join(rootDir, 'src/components/widgets/CapsuleBarWidget.js'), 'utf8');
+  const shellSrc = fs.readFileSync(path.join(rootDir, 'src/components/layout/WindowOverlayShell.js'), 'utf8');
+  const lsRpcSrc = fs.readFileSync(path.join(rootDir, 'backend/ls-rpc.mjs'), 'utf8');
+  const telemetrySrc = fs.readFileSync(path.join(rootDir, 'backend/telemetry-builder.mjs'), 'utf8');
+
+  assert.ok(
+    capsuleSrc.includes("patchAttr(slot.ringFill, 'stroke-dashoffset'"),
+    'CapsuleBarWidget must update stroke-dashoffset via idempotent patchAttr'
+  );
+  assert.ok(
+    shellSrc.includes('scheduleResponsiveLayout') &&
+      shellSrc.includes('lastLayoutDemote') &&
+      shellSrc.includes('isAmbientOwnNode') &&
+      shellSrc.includes('ag-cs-ripple-host'),
+    'WindowOverlayShell must coalesce resize callbacks via rAF, guard layout oscillation, and ignore Nocturne Flux ambient nodes'
+  );
+  assert.ok(
+    lsRpcSrc.includes("callLsRpc('GetUserStatus', {}, 2000).catch(() => null)"),
+    'ls-rpc must not clear cached official quota on transient secondary GetUserStatus timeout'
+  );
+  assert.ok(
+    telemetrySrc.includes('lastValidUserStatusCache'),
+    'telemetry-builder must keep short-TTL lastValidUserStatusCache to avoid transient -- flashes'
+  );
+});

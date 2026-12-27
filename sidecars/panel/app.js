@@ -2621,16 +2621,37 @@ function normalizeClientFontScale(raw) {
 
 function setOrClearStyleVar(el, propName, value) {
   if (!el || !el.style) return;
-  if (value) {
+  const nextVal = value ? String(value) : '';
+  const prevVal =
+    typeof el.style.getPropertyValue === 'function'
+      ? String(el.style.getPropertyValue(propName) || '').trim()
+      : String(el.style[propName] || '').trim();
+  if (prevVal === nextVal) return;
+  if (nextVal) {
     if (typeof el.style.setProperty === 'function') {
-      el.style.setProperty(propName, value);
+      el.style.setProperty(propName, nextVal);
     } else {
-      el.style[propName] = value;
+      el.style[propName] = nextVal;
     }
   } else if (typeof el.style.removeProperty === 'function') {
     el.style.removeProperty(propName);
   } else if (typeof el.style.setProperty === 'function') {
     el.style.setProperty(propName, '');
+  }
+}
+
+function setAttrIfChanged(el, attrName, value) {
+  if (!el) return;
+  const strVal = String(value);
+  if (el.getAttribute?.(attrName) !== strVal) {
+    el.setAttribute?.(attrName, strVal);
+  }
+}
+
+function removeAttrIfPresent(el, attrName) {
+  if (!el || typeof el.removeAttribute !== 'function') return;
+  if (typeof el.hasAttribute === 'function' ? el.hasAttribute(attrName) : el.getAttribute?.(attrName) != null) {
+    el.removeAttribute(attrName);
   }
 }
 
@@ -2653,7 +2674,7 @@ function applyAppearanceToRoot(targetEl, settings, { includeFontScale = true } =
     setOrClearStyleVar(targetEl, '--user-accent-primary', '');
     setOrClearStyleVar(targetEl, '--user-accent-contrast', '');
   }
-  targetEl.setAttribute?.('data-accent', preset.key);
+  setAttrIfChanged(targetEl, 'data-accent', preset.key);
 
   if (includeFontScale) {
     const scaleKey = normalizeClientFontScale(settings?.fontScale);
@@ -2661,13 +2682,11 @@ function applyAppearanceToRoot(targetEl, settings, { includeFontScale = true } =
     const panelFactor = PANEL_SCALE_FACTORS[scaleKey] ?? 1;
     setOrClearStyleVar(targetEl, '--ui-font-scale', factor === 1 ? '' : String(factor));
     setOrClearStyleVar(targetEl, '--ui-panel-scale', panelFactor === 1 ? '' : String(panelFactor));
-    targetEl.setAttribute?.('data-font-scale', scaleKey);
+    setAttrIfChanged(targetEl, 'data-font-scale', scaleKey);
   } else {
     setOrClearStyleVar(targetEl, '--ui-font-scale', '');
     setOrClearStyleVar(targetEl, '--ui-panel-scale', '');
-    if (typeof targetEl.removeAttribute === 'function') {
-      targetEl.removeAttribute('data-font-scale');
-    }
+    removeAttrIfPresent(targetEl, 'data-font-scale');
   }
 }
 return { THEME_ACCENT_PRESETS, FONT_SCALE_FACTORS, PANEL_SCALE_FACTORS, normalizeClientThemeAccent, normalizeClientFontScale, applyAppearanceToRoot };
@@ -13254,7 +13273,7 @@ function syncCapsuleSlotNodes(capsuleSlots, capsuleSeps, slotKeys, slotCtx) {
     patchText(slot.textSpan, pres.text);
 
     if (pres.showRing) {
-      slot.ringFill.setAttribute('stroke-dashoffset', String(pres.dashOffset));
+      patchAttr(slot.ringFill, 'stroke-dashoffset', String(pres.dashOffset));
       patchStyleVar(slot.ringFill, '--ring-color', pres.ringColor || '');
       patchClasses(slot.ringFill, { 'tone-warn': pres.warn, 'tone-danger': pres.danger });
     }
@@ -21801,9 +21820,33 @@ function findIdeWorkbenchTitlebar() {
 
 function findHostTitlebar() {
   try {
-    if (typeof document === 'undefined' || typeof document.querySelector !== 'function') {
-      return null;
+    if (typeof document === 'undefined') return null;
+    if (typeof document.querySelectorAll === 'function') {
+      const list = document.querySelectorAll('[class*="@container/titlebar"]');
+      if (list && list.length > 0) {
+        let best = null;
+        let bestScore = -Infinity;
+        for (const el of list) {
+          if (!el || el.hasAttribute?.('hidden') || el.getAttribute?.('aria-hidden') === 'true') {
+            continue;
+          }
+          if (el.getBoundingClientRect) {
+            const r = el.getBoundingClientRect();
+            if (r.width <= 0 || r.height <= 0) continue;
+            // 优先选择位于窗口顶部、宽度最大的主顶栏，避免多 pane 或隐藏顶栏误触发 flow <-> fixed 闪跳
+            const score = r.width - (r.top > 80 ? 10000 : 0);
+            if (score > bestScore) {
+              bestScore = score;
+              best = el;
+            }
+          } else if (!best) {
+            best = el;
+          }
+        }
+        if (best) return best;
+      }
     }
+    if (typeof document.querySelector !== 'function') return null;
     const tb = document.querySelector('[class*="@container/titlebar"]');
     if (tb?.getBoundingClientRect) {
       const r = tb.getBoundingClientRect();
@@ -22514,7 +22557,31 @@ function resolveActiveDockTarget(options = undefined) {
   if (!titlebar) return null;
   let targetContainer = titlebar;
   try {
-    const rightGroup = titlebar.querySelector(':scope > div.shrink-0') || titlebar.lastElementChild;
+    let rightGroup = titlebar.querySelector(':scope > div.shrink-0');
+    if (!rightGroup && titlebar.children?.length > 1) {
+      for (let i = titlebar.children.length - 1; i >= 1; i -= 1) {
+        const ch = titlebar.children[i];
+        if (
+          ch &&
+          ch !== options?.capsuleNode &&
+          ch !== options?.portalNode &&
+          ch.id !== CAPSULE_HOST_ID &&
+          ch.id !== PORTAL_HOST_ID
+        ) {
+          rightGroup = ch;
+          break;
+        }
+      }
+    } else if (
+      !rightGroup &&
+      titlebar.lastElementChild &&
+      titlebar.lastElementChild !== options?.capsuleNode &&
+      titlebar.lastElementChild !== options?.portalNode &&
+      titlebar.lastElementChild.id !== CAPSULE_HOST_ID &&
+      titlebar.lastElementChild.id !== PORTAL_HOST_ID
+    ) {
+      rightGroup = titlebar.lastElementChild;
+    }
     if (rightGroup && rightGroup !== titlebar.firstElementChild) {
       targetContainer = rightGroup;
     }
@@ -22645,6 +22712,8 @@ function mountWindowOverlay() {
   let layoutMode = 'wide';
   let observedTitlebar = null;
   let dockRafId = 0;
+  let layoutRafId = 0;
+  let lastLayoutDemote = null; // { containerWidth, settingsSig, atMs }
   let lastObservedRouteId = extractHostRouteCascadeId();
 
   function recordPointerCoords(e) {
@@ -23490,11 +23559,16 @@ function mountWindowOverlay() {
           const titleEl = titlebar.firstElementChild;
           const titleInner = titleEl?.firstElementChild;
           const macTrafficReserve = isMac() ? 80 : 168;
-          const contentStart = titleInner?.getBoundingClientRect
-            ? Math.max(8, titleInner.getBoundingClientRect().left - tbRect.left)
-            : tbRect.left < macTrafficReserve
-              ? macTrafficReserve - tbRect.left
-              : 12;
+          const fallbackStart = tbRect.left < macTrafficReserve
+            ? macTrafficReserve - tbRect.left
+            : 12;
+          let contentStart = fallbackStart;
+          if (titleInner?.getBoundingClientRect) {
+            const rawStart = Math.max(8, titleInner.getBoundingClientRect().left - tbRect.left);
+            // 防止居中标题随右侧胶囊宽窄反向漂移导致 wide <-> compact 自激震荡
+            const maxStableStart = Math.max(fallbackStart + 48, 128);
+            contentStart = rawStart <= maxStableStart ? rawStart : fallbackStart;
+          }
           const minTitleWidth = 180;
           let siblingButtonsWidth = 64;
           let rightPad = 8;
@@ -23734,6 +23808,8 @@ function mountWindowOverlay() {
     }
   }
 
+  const LAYOUT_RANK = Object.freeze({ 'ring-only': 0, minimal: 1, compact: 2, wide: 3 });
+
   function updateResponsiveLayout(dockOverride = undefined) {
     if (disposed) return;
     const dockTarget = dockOverride === undefined ? resolveRuntimeDockTarget() : dockOverride;
@@ -23752,6 +23828,30 @@ function mountWindowOverlay() {
       slotCount,
     });
     if (nextMode !== layoutMode) {
+      const containerWidth = Math.round(
+        Number(dockTarget?.titlebar?.getBoundingClientRect?.()?.width || window.innerWidth || 0)
+      );
+      const settingsSig = `${dockTarget?.kind || 'fixed'}|${showMulti ? 1 : 0}|${hasUpdate ? 1 : 0}|${slotCount}`;
+      const nowMs = Date.now();
+      const prevRank = LAYOUT_RANK[layoutMode] ?? 3;
+      const nextRank = LAYOUT_RANK[nextMode] ?? 3;
+
+      // 自激震荡熔断保护：胶囊降级收窄后，若顶栏总宽未实际增大且配置未变，1.5s 内禁止被内部子元素回弹拉回宽模式
+      if (
+        nextRank > prevRank &&
+        lastLayoutDemote &&
+        lastLayoutDemote.settingsSig === settingsSig &&
+        nowMs - lastLayoutDemote.atMs < 1500 &&
+        containerWidth <= lastLayoutDemote.containerWidth + 12
+      ) {
+        return;
+      }
+
+      if (nextRank < prevRank) {
+        lastLayoutDemote = { containerWidth, settingsSig, atMs: nowMs };
+      } else {
+        lastLayoutDemote = null;
+      }
       layoutMode = nextMode;
       capsuleHost.setAttribute('data-layout', layoutMode);
     }
@@ -23760,6 +23860,19 @@ function mountWindowOverlay() {
     }
     if (popoverOpen || tooltipOpen || multiOpen) {
       positionFloatingElements();
+    }
+  }
+
+  function scheduleResponsiveLayout() {
+    if (disposed) return;
+    if (typeof requestAnimationFrame === 'function') {
+      if (layoutRafId) return;
+      layoutRafId = requestAnimationFrame(() => {
+        layoutRafId = 0;
+        updateResponsiveLayout();
+      });
+    } else {
+      updateResponsiveLayout();
     }
   }
 
@@ -24343,7 +24456,7 @@ function mountWindowOverlay() {
       setMultiOpen(false);
     }
   };
-  const onWindowResize = () => updateResponsiveLayout();
+  const onWindowResize = () => scheduleResponsiveLayout();
   const onPopState = () => syncHostRouteIfChanged();
   const onDocFocusIn = () => syncHostRouteIfChanged();
   const onVisibilityChange = () => {
@@ -24371,7 +24484,7 @@ function mountWindowOverlay() {
   let hostDomObserver = null;
   try {
     if (typeof ResizeObserver !== 'undefined') {
-      resizeObserver = new ResizeObserver(() => updateResponsiveLayout());
+      resizeObserver = new ResizeObserver(() => scheduleResponsiveLayout());
       if (document.body) resizeObserver.observe(document.body);
     }
     if (typeof MutationObserver !== 'undefined') {
@@ -24386,6 +24499,34 @@ function mountWindowOverlay() {
         });
       }
       if (document.body) {
+        const isAmbientOwnNode = (n) => {
+          if (!n || typeof n !== 'object') return false;
+          if (n === capsuleHost || n === portalHost) return true;
+          if (n.id === 'ag-usage-monitor-turn-styles') return true;
+          if (n.getAttribute?.('data-ag-turn-usage') === 'true') return true;
+          if (n.getAttribute?.('data-ag-owned') === '1') return true;
+          const cls = typeof n.className === 'string' ? n.className : '';
+          if (
+            cls &&
+            (cls.includes('ag-cs-ripple-host') ||
+              cls.includes('nf-stardust-stage') ||
+              cls.includes('nf-sd-') ||
+              cls.includes('ag-cs-conv-aura-host') ||
+              cls.includes('nf-sel-bar') ||
+              cls.includes('nf-task-done-dot'))
+          ) {
+            return true;
+          }
+          if (
+            typeof n.closest === 'function' &&
+            n.closest(
+              '[data-ag-turn-usage="true"],.ag-cs-ripple-host,.ag-cs-conv-aura-host,.ag-cs-crab,[data-ag-owned="1"]'
+            )
+          ) {
+            return true;
+          }
+          return false;
+        };
         hostDomObserver = new MutationObserver((records) => {
           const isInternalOnly =
             Array.isArray(records) &&
@@ -24393,26 +24534,11 @@ function mountWindowOverlay() {
             records.every((r) => {
               const tgt = r?.target;
               if (!tgt) return true;
-              if (tgt === capsuleHost || tgt === portalHost) return true;
-              if (tgt.id === 'ag-usage-monitor-turn-styles') return true;
-              if (tgt.getAttribute?.('data-ag-turn-usage') === 'true') return true;
-              if (
-                typeof tgt.closest === 'function' &&
-                tgt.closest('[data-ag-turn-usage="true"]')
-              ) {
-                return true;
-              }
+              if (isAmbientOwnNode(tgt)) return true;
               const added = Array.from(r.addedNodes || []);
               const removed = Array.from(r.removedNodes || []);
               const changedNodes = [...added, ...removed];
-              if (
-                changedNodes.length > 0 &&
-                changedNodes.every(
-                  (n) =>
-                    n?.id === 'ag-usage-monitor-turn-styles' ||
-                    n?.getAttribute?.('data-ag-turn-usage') === 'true'
-                )
-              ) {
+              if (changedNodes.length > 0 && changedNodes.every((n) => isAmbientOwnNode(n))) {
                 return true;
               }
               return false;
@@ -24582,6 +24708,10 @@ function mountWindowOverlay() {
       if (dockRafId && typeof cancelAnimationFrame === 'function') {
         cancelAnimationFrame(dockRafId);
         dockRafId = 0;
+      }
+      if (layoutRafId && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(layoutRafId);
+        layoutRafId = 0;
       }
       if (turnCardsRafId && typeof cancelAnimationFrame === 'function') {
         cancelAnimationFrame(turnCardsRafId);

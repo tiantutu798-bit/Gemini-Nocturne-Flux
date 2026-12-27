@@ -167,9 +167,30 @@ export async function getOfficialQuotaSummary(forceRefresh = false, accountName 
   quotaSummaryCache.lastAttemptTs = now;
   try {
     const res = await callLsRpc('RetrieveUserQuotaSummary', { forceRefresh: true }, 6000);
-    const { userStatus } = await callLsRpc('GetUserStatus', {}, 2000);
-    if ((userStatus?.email || userStatus?.name || '') !== accountName) return {};
-    if (generation !== quotaSummaryCache.accountGeneration) return {};
+    const statusRes = await callLsRpc('GetUserStatus', {}, 2000).catch(() => null);
+    if (statusRes && typeof statusRes === 'object') {
+      const verifiedName = statusRes.userStatus?.email || statusRes.userStatus?.name || '';
+      if (verifiedName !== accountName) {
+        return {
+          data: null,
+          fetchedAtMs: 0,
+          isStale: false,
+          refreshFailed: false,
+          error: null,
+          fromCache: false,
+        };
+      }
+    }
+    if (generation !== quotaSummaryCache.accountGeneration) {
+      return {
+        data: null,
+        fetchedAtMs: 0,
+        isStale: false,
+        refreshFailed: false,
+        error: null,
+        fromCache: false,
+      };
+    }
     const payload = res?.response !== undefined ? res.response : res;
     if (payload && typeof payload === 'object' && !Array.isArray(payload)) {
       const normalized =

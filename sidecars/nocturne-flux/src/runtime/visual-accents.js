@@ -274,7 +274,7 @@ push(dHi, dfPairs.map(([, pr, r]) => `& [${ATTR_PRESET}="${pr}"]{${gVar(r[0], r[
 }
 const AC_F=':not([data-ag-cs-accent="follow"])',acc='[data-ag-cs-accent]'+AC_F,accRun=`${R}[data-ag-cs-accent${active?`="${active.accent}"`:''}]${AC_F}:not([data-ag-cs-accent="mono"])`;
 const warmLightAcc = active ? accRun : `${R}${TL}:is([data-ag-cs-palette="warm"],[data-ag-cs-light-preset="alabaster"])${acc}`;
-const runRow = `:is(${DT('conversation-row-sidebar')},.agy-sidebar-row)[data-ag-cs-row-running="1"]`, spRun = DT('status-loading-spinner');
+const runRow = `:is(${DT('conversation-row-sidebar')},.agy-sidebar-row)[data-ag-cs-row-running="1"]:not([data-nf-row-state])`, spRun = DT('status-loading-spinner');
 const gRun = '.ag-cs-sidebar-glide-pill[data-ag-cs-glide-running="1"]', gFrom = '.ag-cs-sidebar-glide-pill[data-ag-cs-glide-from-running="1"]';
 const wash = (a, b, s) => `${LG}90deg,${cm(a)},${cm(b)} ${s},${T})`, ring = (a, hi, deg) => `conic-gradient(${cm(a)},${CSA} 160deg,${hi} ${deg},${cm(a)})`, RK = `${P}run-`;
 if (emitAccRun) {
@@ -293,7 +293,7 @@ const aSp = `${accRun} ${spRun}`;
 push(aSp, `${BS}${v('run-ro', 'var(--_ro)')}${I}`);
 push(`${aSp}::before`, `${BG}${v('run-ring')}${I}`);
 push(`${aSp} [data-agent-state-dot]:first-child`, `${BG}${v('run-star')}${I};${BS}${v('run-sglow')}${I}`);
-push(`${accRun} [data-ag-cs-row-running="1"],${accRun} ${gRun}${active ? '' : `,${warmLightAcc} [data-ag-cs-row-running="1"]`}`, `${BI}${v('run-wash')}${I}`);
+push(`${accRun} [data-ag-cs-row-running="1"]:not([data-nf-row-state]),${accRun} ${gRun}${active ? '' : `,${warmLightAcc} [data-ag-cs-row-running="1"]:not([data-nf-row-state])`}`, `${BI}${v('run-wash')}${I}`);
 if (!active || !active.isWarmL) push(`${accRun} ${runRow}[data-selected="true"]`, `${BI}${RG}58% 130% at 0% 50%,${cm('13%')},${T} 68%),${v('run-wash')}${I}`);
 push(`${accRun} ${runRow}[data-selected="true"]::before,${accRun} ${gRun}::after,${accRun} ${gFrom}::before`, `${BG}${v('run-bar', 'var(--_rb)')}${I};${BS}${v('run-ro', 'var(--_ro)')}${I}`);
 if (!active || active.isWarmL) {

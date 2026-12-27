@@ -240,6 +240,7 @@ test('14. 侧栏任务 Apple 27 Liquid Glass 呼吸灯 & 完成未读三态（�
 
   const uiRt = fs.readFileSync(path.join(ROOT, 'ui-runtime.js'), 'utf8');
   const css = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
+  const vaJs = fs.readFileSync(path.join(ROOT, 'src', 'runtime', 'visual-accents.js'), 'utf8');
   assert.ok(uiRt.includes('sidebarTaskGlow:vivid|off:glass') && uiRt.includes('|task-glow'), 'ui-runtime missing task-glow root attr sync');
   assert.ok(uiRt.includes('[data-nf-row-state="thinking"]'), 'ui-runtime missing offscreen pause for thinking rows');
   assert.ok(css.includes('[data-nf-row-state="thinking"]') && css.includes('nf-lg-breathe'), 'style.css missing thinking liquid glass breathing rules');
@@ -247,7 +248,25 @@ test('14. 侧栏任务 Apple 27 Liquid Glass 呼吸灯 & 完成未读三态（�
   assert.ok(css.includes('.nf-sel-bar') && css.includes('#FFE48A') && css.includes('#FFB732'), 'style.css missing warm amber selection bar rules');
   assert.ok(css.includes('inset 0 0 0 .5px rgba(255,208,106,.58)'), 'style.css missing 0.5px hairline warm amber selection border');
   assert.ok(css.includes('[data-nf-row-state="thinking"][data-selected="true"]'), 'style.css missing thinking+selected amber focus frame');
-  assert.ok(css.includes('backdrop-filter:blur(22px)') && css.includes('backdrop-filter:blur(24px)'), 'style.css missing enhanced Apple 27 Liquid Glass blur');
+  // 防跳动核心不变量：
+  // 1) 旧版侧栏选中运行态覆盖规则必须隔离到 task-glow="off"，且视觉强调色运行规则不得覆盖带 data-nf-row-state 的行；
+  // 2) 呼吸灯容器不含 margin-block:2px 与引发合成频闪的 backdrop-filter；done-flash 仅用纯 opacity 过渡。
+  assert.ok(
+    css.includes('&[data-ag-cs-task-glow="off"] :is([data-testid="conversation-row-sidebar"],.agy-sidebar-row)') &&
+      css.includes('&:not([data-nf-row-state])::before{content:none!important;display:none!important}'),
+    'style.css must isolate legacy running-row ::before/wash rules so they never fight task-glow breathing'
+  );
+  assert.ok(
+    vaJs.includes('[data-ag-cs-row-running="1"]:not([data-nf-row-state])'),
+    'visual-accents.js must not override Liquid Glass task-glow rows with legacy run-wash/run-bar rules'
+  );
+  const taskGlowBlock = css
+    .slice(css.indexOf('/* Apple 27 Liquid Glass'), css.indexOf('/* Apple 27 圆润同心圆角模型选择器'))
+    .replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.equal(taskGlowBlock.includes('margin-block:2px'), false, 'task-glow row states must not shift vertical margin-block');
+  assert.equal(taskGlowBlock.includes('backdrop-filter'), false, 'sidebar task-glow rows must avoid backdrop-filter flicker on solid sidebar');
+  assert.ok(taskGlowBlock.includes('contain:strict;transform:translateZ(0);backface-visibility:hidden'), 'thinking::before must promote to stable GPU layer');
+  assert.ok(taskGlowBlock.includes('@keyframes nf-lg-done-flash{0%{opacity:.92}100%{opacity:0}}'), 'done-flash must animate pure opacity without discrete background/backdrop resets');
 
   // 轻量 DOM 沙箱：端到端验证「思考中 → 防抖完成未读蓝+小蓝点 → 点击已读退潮」与「前台当前对话直读闪光 / 失焦当前对话保留未读」
   function mkEl(tag, attrs = {}, text = '') {
@@ -399,7 +418,7 @@ test('14. 侧栏任务 Apple 27 Liquid Glass 呼吸灯 & 完成未读三态（�
     assert.equal(rowA.querySelector('.nf-sel-bar'), null);
     assert.ok(rowB.querySelector('.nf-sel-bar'), 'selected thinking row must render independent amber .nf-sel-bar');
 
-    // 2) spinner 消失但仅过 200ms（防抖保护期内）：仍保持 thinking
+    // 2) spinner 消失但仅过 200ms 与 700ms（1100ms 防抖保护期内）：仍稳定保持 thinking 不跳变
     spinA.remove();
     spinB.remove();
     const timeA = mkEl('span', {}, '刚刚');
@@ -409,8 +428,12 @@ test('14. 侧栏任务 Apple 27 Liquid Glass 呼吸灯 & 完成未读三态（�
     fakeNow += 200;
     ctl.sync({ s: true });
     assert.equal(rowA.getAttribute('data-nf-row-state'), 'thinking');
+    fakeNow += 500;
+    ctl.sync({ s: true });
+    assert.equal(rowA.getAttribute('data-nf-row-state'), 'thinking', 'row must stay thinking across 700ms tool-call gap');
+    assert.equal(rowB.getAttribute('data-nf-row-state'), 'thinking');
 
-    // 3) 超过 550ms 防抖期：后台行 A 进入 done-unread + 隐藏时间 + 挂载发光小蓝点；前台当前行 B 仅触发 done-flash 不滞留蓝框
+    // 3) 超过 1100ms 防抖期：后台行 A 进入 done-unread + 隐藏时间 + 挂载发光小蓝点；前台当前行 B 仅触发 done-flash 不滞留蓝框
     fakeNow += 450;
     ctl.sync({ s: true });
     assert.equal(rowA.getAttribute('data-nf-row-state'), 'done-unread');
@@ -418,6 +441,21 @@ test('14. 侧栏任务 Apple 27 Liquid Glass 呼吸灯 & 完成未读三态（�
     assert.ok(rowA.querySelector('.nf-task-done-dot'), 'done-unread row must display blue dot');
     assert.equal(rowB.getAttribute('data-nf-row-state'), 'done-flash');
     assert.equal(rowB.querySelector('.nf-task-done-dot'), null);
+
+    // 3b) 选中行侧栏 spinner 暂时消失但主对话视图仍存在取消按钮时，即使超过 1100ms 仍持续保持 thinking 不闪断
+    const convView = mkEl('div', { 'data-testid': 'conversation-view', 'data-cascade-id': 'conv-fg-1' });
+    const inputBox = mkEl('div', { 'data-testid': 'agent-input-box' });
+    const cancelBtn = mkEl('button', { 'data-testid': 'input-cancel-button' });
+    inputBox.appendChild(cancelBtn);
+    convView.appendChild(inputBox);
+    rootBody.appendChild(convView);
+    fakeNow += 1500;
+    ctl.sync({ s: true });
+    assert.equal(rowB.getAttribute('data-nf-row-state'), 'thinking', 'selected row must stay thinking when active conversation view still has cancel button');
+    convView.remove();
+    fakeNow += 1200;
+    ctl.sync({ s: true });
+    assert.equal(rowB.getAttribute('data-nf-row-state'), 'done-flash');
 
     // 4) 用户左键点击行 A：立刻标为已读（reading-out 退潮 + 移除小蓝点 + 原生时间恢复）
     const clickHandler = listeners.get('click');
@@ -434,7 +472,7 @@ test('14. 侧栏任务 Apple 27 Liquid Glass 呼吸灯 & 完成未读三态（�
     ctl.sync({ s: true });
     assert.equal(rowB.getAttribute('data-nf-row-state'), 'thinking');
     rowB.querySelector('[data-testid="status-loading-spinner"]').remove();
-    fakeNow += 700;
+    fakeNow += 1200;
     ctl.sync({ s: true });
     assert.equal(rowB.getAttribute('data-nf-row-state'), 'done-unread');
     const bDot = rowB.querySelector('.nf-task-done-dot');

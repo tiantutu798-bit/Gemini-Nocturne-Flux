@@ -40,9 +40,8 @@
   const NF_DONE_DOT_CLS = 'nf-task-done-dot';
   const NF_SEL_BAR_CLS = 'nf-sel-bar';
   const NF_NATIVE_DOT_CLS_RE = /\bbg-(?:primary|blue|sky|cyan|indigo|accent|info)(?:-\d+|\/\d+)?\b/;
-  const NF_SMALL_DOT_SIZE_RE = /\b(?:w|h|size)-(?:1\.5|2|2\.5)\b/;
   const NF_UNREAD_STORE_KEY = 'nf_sidebar_task_unread_v1';
-  const NF_RUN_DEBOUNCE_MS = 550;
+  const NF_RUN_DEBOUNCE_MS = 1100;
   const NF_FLASH_MS = 760;
   const NF_READOUT_MS = 380;
   const NF_STOP_TID_RE = /(?:^|[^a-z])(?:stop|cancel|abort)(?:[^a-z]|$)/i;
@@ -1318,7 +1317,7 @@ function findNativeUnreadDot(row) {
     const cls = String(el.className || '');
     if (
       cls.includes('rounded-full') &&
-      (NF_NATIVE_DOT_CLS_RE.test(cls) || /bg-\[[^\]]*(?:blue|#|rgb|var\()/i.test(cls) || NF_SMALL_DOT_SIZE_RE.test(cls))
+      (NF_NATIVE_DOT_CLS_RE.test(cls) || /bg-\[[^\]]*(?:blue|#|rgb|var\()/i.test(cls))
     ) {
       return el;
     }
@@ -1476,7 +1475,7 @@ function syncRowDoneDot(row, show, nativeDotEl = null) {
 
 function scheduleTaskGlowExpiry(delayMs) {
   if (isDead()) return;
-  const ms = Math.max(40, Math.min(2000, Math.ceil(delayMs) + 24));
+  const ms = Math.max(40, Math.min(3000, Math.ceil(delayMs) + 24));
   if (taskGlowExpiryTimer) {
     clearTimeout(taskGlowExpiryTimer);
     nonDiffAnimTimers.delete(taskGlowExpiryTimer);
@@ -1559,6 +1558,26 @@ function markSidebarRowReadOnInteraction(row, targetEl) {
   return true;
 }
 
+function isSelectedRowActiveConvRunning(row, key) {
+  if (!row || !doc) return false;
+  const primaryConv = findPrimaryConvView();
+  if (!primaryConv) return false;
+  const hasStopSignal = Boolean(
+    qs(primaryConv, '[data-testid="input-cancel-button"],[data-testid="stop-button"]') ||
+    checkConvRunning(primaryConv)
+  );
+  if (!hasStopSignal) return false;
+  const rowCid = String(ga(row, 'data-cascade-id') || ga(row, 'data-conversation-id') || '').trim().toLowerCase();
+  const convCid = String(
+    ga(primaryConv, 'data-cascade-id') ||
+    ga(cl(primaryConv, '[data-cascade-id]'), 'data-cascade-id') ||
+    ''
+  ).trim().toLowerCase();
+  if (rowCid && convCid) return rowCid === convCid;
+  // 缺少显式 cascade-id 时，仅当该行已处于运行态防抖期，用主视图运行信号兜底防止呼吸灯闪断
+  return Boolean(key && taskRunningMap.has(key));
+}
+
 function syncSidebarTaskGlow(force = false) {
   if (isDead() || !doc?.querySelectorAll) return;
   if (!isTaskGlowEnabled()) {
@@ -1584,7 +1603,7 @@ function syncSidebarTaskGlow(force = false) {
       syncRowSelBar(row, selected);
       const key = resolveSidebarRowTaskKey(row);
       if (!key) continue;
-      const domRunning = isSidebarRowDomRunning(row);
+      const domRunning = isSidebarRowDomRunning(row) || (selected && isSelectedRowActiveConvRunning(row, key));
       const { isUnread: nativeUnread, nativeDotEl } = domRunning
         ? { isUnread: false, nativeDotEl: null }
         : detectSidebarRowNativeUnread(row);

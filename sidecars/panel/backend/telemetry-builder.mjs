@@ -60,9 +60,11 @@ import {
 
 const MAX_RECENT_CONVERSATIONS = 30;
 const POOL_PRIORITY_ORDER = ['Gemini', 'Argon', 'Carbon', 'Claude & GPT'];
+const USER_STATUS_FALLBACK_TTL_MS = 120_000;
 const inFlightTelemetrySources = new Map();
 const trajectoryModelFacts = new WeakMap();
 let lastMainPreparation = null;
+let lastValidUserStatusCache = { baseUrl: '', userStatus: null, fetchedAtMs: 0 };
 
 function roundSessionCost(val) {
   if (!Number.isFinite(val) || val <= 0) return 0;
@@ -777,7 +779,7 @@ export async function buildTelemetryPayloadInternal(
 ) {
   const settings = loadSettings();
   let userStatus = await callLsRpc('GetUserStatus', {})
-    .then((data) => data?.userStatus)
+    .then((data) => (data && typeof data === 'object' ? (data.userStatus ?? {}) : null))
     .catch(() => null);
   if (
     !userStatus &&
@@ -795,9 +797,38 @@ export async function buildTelemetryPayloadInternal(
       (lsRuntimeEndpoint.baseUrl !== prevBaseUrl || lsRuntimeEndpoint.csrfToken !== prevCsrf)
     ) {
       userStatus = await callLsRpc('GetUserStatus', {})
-        .then((data) => data?.userStatus)
+        .then((data) => (data && typeof data === 'object' ? (data.userStatus ?? {}) : null))
         .catch(() => null);
     }
+  }
+  const activeBaseUrl = String(lsRuntimeEndpoint.baseUrl || '');
+  const nowForStatusMs = Date.now();
+  if (userStatus) {
+    if (
+      userStatus.email ||
+      userStatus.name ||
+      userStatus.userTier ||
+      userStatus.planStatus ||
+      (Array.isArray(userStatus.cascadeModelConfigData?.clientModelConfigs) &&
+        userStatus.cascadeModelConfigData.clientModelConfigs.length > 0)
+    ) {
+      lastValidUserStatusCache = {
+        baseUrl: activeBaseUrl,
+        userStatus,
+        fetchedAtMs: nowForStatusMs,
+      };
+    } else {
+      // 宿主明确返回空 userStatus（登出状态）：主动失效缓存，绝不沿用旧账号信息
+      lastValidUserStatusCache = { baseUrl: activeBaseUrl, userStatus: null, fetchedAtMs: 0 };
+    }
+  } else if (
+    lsRuntimeEndpoint.addr !== 'test.invalid' &&
+    lastValidUserStatusCache.userStatus &&
+    lastValidUserStatusCache.baseUrl === activeBaseUrl &&
+    nowForStatusMs - lastValidUserStatusCache.fetchedAtMs <= USER_STATUS_FALLBACK_TTL_MS
+  ) {
+    // GetUserStatus 偶发超时/网络瞬断时平滑复用最近有效快照，避免顶栏额度带瞬时闪成 "--"
+    userStatus = lastValidUserStatusCache.userStatus;
   }
   const currentAccountName = userStatus?.email || userStatus?.name || '';
   const accountStatus = currentAccountName ? 'signedIn' :

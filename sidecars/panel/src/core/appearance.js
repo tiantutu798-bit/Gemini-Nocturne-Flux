@@ -40,16 +40,37 @@ export function normalizeClientFontScale(raw) {
 
 function setOrClearStyleVar(el, propName, value) {
   if (!el || !el.style) return;
-  if (value) {
+  const nextVal = value ? String(value) : '';
+  const prevVal =
+    typeof el.style.getPropertyValue === 'function'
+      ? String(el.style.getPropertyValue(propName) || '').trim()
+      : String(el.style[propName] || '').trim();
+  if (prevVal === nextVal) return;
+  if (nextVal) {
     if (typeof el.style.setProperty === 'function') {
-      el.style.setProperty(propName, value);
+      el.style.setProperty(propName, nextVal);
     } else {
-      el.style[propName] = value;
+      el.style[propName] = nextVal;
     }
   } else if (typeof el.style.removeProperty === 'function') {
     el.style.removeProperty(propName);
   } else if (typeof el.style.setProperty === 'function') {
     el.style.setProperty(propName, '');
+  }
+}
+
+function setAttrIfChanged(el, attrName, value) {
+  if (!el) return;
+  const strVal = String(value);
+  if (el.getAttribute?.(attrName) !== strVal) {
+    el.setAttribute?.(attrName, strVal);
+  }
+}
+
+function removeAttrIfPresent(el, attrName) {
+  if (!el || typeof el.removeAttribute !== 'function') return;
+  if (typeof el.hasAttribute === 'function' ? el.hasAttribute(attrName) : el.getAttribute?.(attrName) != null) {
+    el.removeAttribute(attrName);
   }
 }
 
@@ -72,7 +93,7 @@ export function applyAppearanceToRoot(targetEl, settings, { includeFontScale = t
     setOrClearStyleVar(targetEl, '--user-accent-primary', '');
     setOrClearStyleVar(targetEl, '--user-accent-contrast', '');
   }
-  targetEl.setAttribute?.('data-accent', preset.key);
+  setAttrIfChanged(targetEl, 'data-accent', preset.key);
 
   if (includeFontScale) {
     const scaleKey = normalizeClientFontScale(settings?.fontScale);
@@ -80,12 +101,10 @@ export function applyAppearanceToRoot(targetEl, settings, { includeFontScale = t
     const panelFactor = PANEL_SCALE_FACTORS[scaleKey] ?? 1;
     setOrClearStyleVar(targetEl, '--ui-font-scale', factor === 1 ? '' : String(factor));
     setOrClearStyleVar(targetEl, '--ui-panel-scale', panelFactor === 1 ? '' : String(panelFactor));
-    targetEl.setAttribute?.('data-font-scale', scaleKey);
+    setAttrIfChanged(targetEl, 'data-font-scale', scaleKey);
   } else {
     setOrClearStyleVar(targetEl, '--ui-font-scale', '');
     setOrClearStyleVar(targetEl, '--ui-panel-scale', '');
-    if (typeof targetEl.removeAttribute === 'function') {
-      targetEl.removeAttribute('data-font-scale');
-    }
+    removeAttrIfPresent(targetEl, 'data-font-scale');
   }
 }

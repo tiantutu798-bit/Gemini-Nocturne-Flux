@@ -228,7 +228,7 @@ export function syncCapsuleSlotNodes(capsuleSlots, capsuleSeps, slotKeys, slotCt
     patchText(slot.textSpan, pres.text);
 
     if (pres.showRing) {
-      slot.ringFill.setAttribute('stroke-dashoffset', String(pres.dashOffset));
+      patchAttr(slot.ringFill, 'stroke-dashoffset', String(pres.dashOffset));
       patchStyleVar(slot.ringFill, '--ring-color', pres.ringColor || '');
       patchClasses(slot.ringFill, { 'tone-warn': pres.warn, 'tone-danger': pres.danger });
     }

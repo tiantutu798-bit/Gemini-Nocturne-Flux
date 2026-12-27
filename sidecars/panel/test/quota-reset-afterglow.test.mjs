@@ -518,12 +518,22 @@ test('TurnQuotaLedger.queuePreviewResetEvent: supports cross-window sidecar prev
     'api-actions.mjs must handle quota_reset_preview bridge action'
   );
 
-  // 5) 验证顶栏方案 A 灵动液态玻璃双胶囊样式存在且保留纯白文字与全圆角
+  // 5) 验证顶栏方案 A 灵动液态玻璃双胶囊样式存在、采用零频闪纯合成层渲染且保留纯白文字与定宽保护
   const overlayCss = readFileSync(join(here, '../src/styles/overlay.css'), 'utf8');
+  const dualPillStart = overlayCss.indexOf('.wm-multi-btn {');
+  const dualPillEnd = overlayCss.indexOf('.wm-cap-slot {', dualPillStart);
+  assert.ok(dualPillStart >= 0 && dualPillEnd > dualPillStart, 'overlay.css must contain dual-pill style block');
+  const dualPillBlock = overlayCss
+    .slice(dualPillStart, dualPillEnd)
+    .replace(/\/\*[\s\S]*?\*\//g, '');
   assert.ok(
     overlayCss.includes('@keyframes wm-sonar-ring') &&
       overlayCss.includes('.wm-multi-btn.is-running') &&
-      overlayCss.includes('backdrop-filter: blur(20px) saturate(185%)'),
-    'overlay.css must include Scheme A Apple Liquid Glass dual-pill styling'
+      dualPillBlock.includes('transform: translateZ(0)') &&
+      dualPillBlock.includes('backface-visibility: hidden') &&
+      !dualPillBlock.includes('backdrop-filter') &&
+      overlayCss.includes('.wm-quota-pct {') &&
+      overlayCss.includes('min-width: 22px;'),
+    'overlay.css must include flicker-free Scheme A Liquid Glass dual-pill styling with stable percentage width'
   );
 });
