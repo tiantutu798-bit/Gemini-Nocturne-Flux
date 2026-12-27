@@ -731,29 +731,11 @@ html[data-ag-cs-style] [data-testid="model-selector-panel"] .ces-ag-effort-row:n
 .nf-sd-tw-3{animation:nf-sd-twinkle 7.8s ease-in-out -4.4s infinite alternate}
 .nf-sd-calm-mask{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(48% 54% at 50% 45%,rgba(10,11,15,.44) 0%,rgba(10,11,15,.08) 66%,transparent 100%)}
 .ag-cs-ripple-host[data-ripple-mode="conv"] .nf-sd-calm-mask{opacity:1}
-.nf-sd-rings{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:2}
-.nf-sd-ripple-wave{position:absolute;width:210px;height:210px;margin:-105px 0 0 -105px;pointer-events:none;will-change:transform,opacity}
-.nf-sd-ripple-wave.nf-sd-wave-wake{width:118px;height:118px;margin:-59px 0 0 -59px}
-.nf-sd-ripple-wave.nf-sd-wave-liftoff{width:280px;height:280px;margin:-140px 0 0 -140px}
-.nf-sd-w-core{position:absolute;inset:36%;border-radius:999px;pointer-events:none;background:radial-gradient(circle,rgba(220,244,255,.38) 0%,rgba(92,188,255,.18) 46%,transparent 74%);filter:blur(2.2px);will-change:transform,opacity;animation:nf-sd-w-core .54s cubic-bezier(.16,.84,.32,1) forwards}
-.nf-sd-w-ring{position:absolute;inset:0;border-radius:999px;pointer-events:none;opacity:0;will-change:transform,opacity;filter:blur(1.2px);background:radial-gradient(closest-side,transparent 68%,rgba(86,182,255,.06) 79%,rgba(156,220,255,.30) 88%,rgba(232,248,255,.42) 92%,rgba(92,188,255,.18) 96%,transparent 100%)}
-.nf-sd-w-1{animation:nf-sd-w-expand 1.32s cubic-bezier(.12,.76,.24,1) 0ms forwards}
-.nf-sd-w-2{background:radial-gradient(closest-side,transparent 72%,rgba(82,172,255,.05) 82%,rgba(142,210,255,.22) 90%,rgba(212,240,255,.28) 94%,transparent 100%);animation:nf-sd-w-expand-2 1.54s cubic-bezier(.14,.74,.26,1) 160ms forwards}
-.nf-sd-w-3{background:radial-gradient(closest-side,transparent 76%,rgba(112,186,255,.14) 89%,rgba(196,232,255,.16) 94%,transparent 100%);filter:blur(1.9px);animation:nf-sd-w-expand-3 1.78s cubic-bezier(.16,.70,.28,1) 320ms forwards}
-.nf-sd-wave-wake .nf-sd-w-ring{background:radial-gradient(closest-side,transparent 70%,rgba(128,204,255,.16) 88%,rgba(218,242,255,.22) 93%,transparent 100%);filter:blur(1.7px);animation:nf-sd-w-wake 1.06s cubic-bezier(.16,.78,.28,1) forwards}
-.ag-cs-ripple-host[data-ripple-mode="conv"] .nf-sd-ripple-wave{opacity:.82}
-.ag-cs-ripple-host[data-nf-sd-tone="iris"] .nf-sd-w-ring{background:radial-gradient(closest-side,transparent 68%,rgba(138,118,255,.07) 79%,rgba(182,166,255,.28) 88%,rgba(236,232,255,.38) 92%,rgba(124,162,255,.18) 96%,transparent 100%)}
-.ag-cs-ripple-host[data-nf-sd-tone="mono"] .nf-sd-w-ring{background:radial-gradient(closest-side,transparent 68%,rgba(203,213,225,.06) 79%,rgba(226,232,240,.24) 88%,rgba(248,250,252,.32) 92%,transparent 100%)}
 .nf-stardust-stage[data-nf-sd-swell="1"]{animation:nf-sd-swell .9s cubic-bezier(.22,1,.36,1) both}
-.ag-cs-ripple-host[data-ripple-sleep="1"] :is(.nf-sd-nordic-curtain,.nf-sd-nordic-sheen,.nf-sd-tw-1,.nf-sd-tw-2,.nf-sd-tw-3,.nf-sd-w-core,.nf-sd-w-ring),html[data-ag-cs-blur-p="1"] :is(.nf-sd-nordic-curtain,.nf-sd-nordic-sheen,.nf-sd-tw-1,.nf-sd-tw-2,.nf-sd-tw-3){animation-play-state:paused!important}
-html[data-ag-cs-motion="off"] :is(.nf-sd-nordic-curtain,.nf-sd-nordic-sheen,.nf-sd-tw-1,.nf-sd-tw-2,.nf-sd-tw-3,.nf-sd-w-core,.nf-sd-w-ring){animation:none!important}
-@media (prefers-reduced-motion:reduce){:root:not([data-ag-cs-ignore-rm="1"]) :is(.nf-sd-nordic-curtain,.nf-sd-nordic-sheen,.nf-sd-tw-1,.nf-sd-tw-2,.nf-sd-tw-3,.nf-sd-w-core,.nf-sd-w-ring){animation:none!important}}
+.ag-cs-ripple-host[data-ripple-sleep="1"] :is(.nf-sd-nordic-curtain,.nf-sd-nordic-sheen,.nf-sd-tw-1,.nf-sd-tw-2,.nf-sd-tw-3),html[data-ag-cs-blur-p="1"] :is(.nf-sd-nordic-curtain,.nf-sd-nordic-sheen,.nf-sd-tw-1,.nf-sd-tw-2,.nf-sd-tw-3){animation-play-state:paused!important}
+html[data-ag-cs-motion="off"] :is(.nf-sd-nordic-curtain,.nf-sd-nordic-sheen,.nf-sd-tw-1,.nf-sd-tw-2,.nf-sd-tw-3){animation:none!important}
+@media (prefers-reduced-motion:reduce){:root:not([data-ag-cs-ignore-rm="1"]) :is(.nf-sd-nordic-curtain,.nf-sd-nordic-sheen,.nf-sd-tw-1,.nf-sd-tw-2,.nf-sd-tw-3){animation:none!important}}
 @keyframes nf-sd-nordic-a{0%{transform:translate3d(-14px,-4px,0) scaleX(.98)}100%{transform:translate3d(16px,6px,0) scaleX(1.04)}}
 @keyframes nf-sd-nordic-b{0%{transform:skewY(-5deg) translate3d(12px,0,0);opacity:.65}100%{transform:skewY(-3.5deg) translate3d(-12px,6px,0);opacity:1}}
 @keyframes nf-sd-twinkle{0%{opacity:.28}100%{opacity:.92}}
-@keyframes nf-sd-w-core{0%{opacity:0;transform:scale(.22)}24%{opacity:.92;transform:scale(.82)}100%{opacity:0;transform:scale(1.65)}}
-@keyframes nf-sd-w-expand{0%{opacity:0;transform:scale(.06)}13%{opacity:.9}58%{opacity:.44}100%{opacity:0;transform:scale(1.04)}}
-@keyframes nf-sd-w-expand-2{0%{opacity:0;transform:scale(.05)}16%{opacity:.76}62%{opacity:.32}100%{opacity:0;transform:scale(.84)}}
-@keyframes nf-sd-w-expand-3{0%{opacity:0;transform:scale(.05)}20%{opacity:.54}65%{opacity:.2}100%{opacity:0;transform:scale(.66)}}
-@keyframes nf-sd-w-wake{0%{opacity:0;transform:scale(.14)}22%{opacity:.54}100%{opacity:0;transform:scale(.95)}}
 @keyframes nf-sd-swell{0%{filter:brightness(1)}36%{filter:brightness(1.22)}100%{filter:brightness(1)}}
