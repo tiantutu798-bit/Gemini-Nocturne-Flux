@@ -244,6 +244,8 @@ test('14. 侧栏任务 Apple 27 Liquid Glass 呼吸灯 & 完成未读三态（�
   assert.ok(uiRt.includes('[data-nf-row-state="thinking"]'), 'ui-runtime missing offscreen pause for thinking rows');
   assert.ok(css.includes('[data-nf-row-state="thinking"]') && css.includes('nf-lg-breathe'), 'style.css missing thinking liquid glass breathing rules');
   assert.ok(css.includes('[data-nf-row-state="done-unread"]') && css.includes('.nf-task-done-dot'), 'style.css missing done-unread & blue dot rules');
+  assert.ok(css.includes('.nf-sel-bar') && css.includes('#FFE48A') && css.includes('#FFB732'), 'style.css missing warm amber selection bar rules');
+  assert.ok(css.includes('[data-nf-row-state="thinking"][data-selected="true"]'), 'style.css missing thinking+selected amber focus frame');
   assert.ok(css.includes('backdrop-filter:blur(22px)') && css.includes('backdrop-filter:blur(24px)'), 'style.css missing enhanced Apple 27 Liquid Glass blur');
 
   // 轻量 DOM 沙箱：端到端验证「思考中 → 防抖完成未读蓝+小蓝点 → 点击已读退潮」与「前台当前对话直读闪光 / 失焦当前对话保留未读」
@@ -388,11 +390,13 @@ test('14. 侧栏任务 Apple 27 Liquid Glass 呼吸灯 & 完成未读三态（�
       getConfig: () => ({ sidebarTaskGlow: 'glass', navRailStyle: 'ruler' }),
     });
 
-    // 1) 运行中：两行均为 thinking 呼吸态，不出现小蓝点
+    // 1) 运行中：两行均为 thinking 呼吸态，不出现小蓝点；选中行 B 必须带有独立暖金定位柱 .nf-sel-bar，未选中行 A 无
     ctl.sync({ s: true });
     assert.equal(rowA.getAttribute('data-nf-row-state'), 'thinking');
     assert.equal(rowB.getAttribute('data-nf-row-state'), 'thinking');
     assert.equal(rowA.querySelector('.nf-task-done-dot'), null);
+    assert.equal(rowA.querySelector('.nf-sel-bar'), null);
+    assert.ok(rowB.querySelector('.nf-sel-bar'), 'selected thinking row must render independent amber .nf-sel-bar');
 
     // 2) spinner 消失但仅过 200ms（防抖保护期内）：仍保持 thinking
     spinA.remove();
@@ -432,7 +436,10 @@ test('14. 侧栏任务 Apple 27 Liquid Glass 呼吸灯 & 完成未读三态（�
     fakeNow += 700;
     ctl.sync({ s: true });
     assert.equal(rowB.getAttribute('data-nf-row-state'), 'done-unread');
-    assert.ok(rowB.querySelector('.nf-task-done-dot'));
+    const bDot = rowB.querySelector('.nf-task-done-dot');
+    const bBar = rowB.querySelector('.nf-sel-bar');
+    assert.ok(bDot && bBar, 'selected done-unread row must show both .nf-task-done-dot and .nf-sel-bar');
+    assert.equal(bBar.contains(bDot), false, '.nf-task-done-dot must never nest inside .nf-sel-bar');
 
     focused = true;
     ctl.sync({ s: true });

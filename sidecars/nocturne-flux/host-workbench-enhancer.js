@@ -37,6 +37,7 @@
   const A_NF_ROW = 'data-nf-row-state';
   const A_NF_TIME_HIDE = 'data-nf-time-hidden';
   const NF_DONE_DOT_CLS = 'nf-task-done-dot';
+  const NF_SEL_BAR_CLS = 'nf-sel-bar';
   const NF_UNREAD_STORE_KEY = 'nf_sidebar_task_unread_v1';
   const NF_RUN_DEBOUNCE_MS = 550;
   const NF_FLASH_MS = 760;
@@ -1352,7 +1353,7 @@ function findRowTimeLeaf(row) {
   let bestFallback = null;
   for (let i = leaves.length - 1; i >= 0; i--) {
     const el = leaves[i];
-    if (!el || el === titleEl || el.classList?.contains(NF_DONE_DOT_CLS)) continue;
+    if (!el || el === titleEl || el.classList?.contains(NF_DONE_DOT_CLS) || el.classList?.contains(NF_SEL_BAR_CLS)) continue;
     if (titleEl && (titleEl.contains(el) || el.contains(titleEl))) continue;
     if (el.closest?.('button,[role="button"],[data-testid="status-loading-spinner"]')) continue;
     if (el.querySelector?.('svg,button,[role="button"],[data-testid="status-loading-spinner"],.' + NF_DONE_DOT_CLS)) continue;
@@ -1397,7 +1398,7 @@ function syncRowDoneDot(row, show) {
   const kids = row.children || [];
   for (let i = kids.length - 1; i >= 0; i--) {
     const ch = kids[i];
-    if (!ch || ch === dot || ch === titleEl) continue;
+    if (!ch || ch === dot || ch === titleEl || ch.classList?.contains(NF_SEL_BAR_CLS) || ch.classList?.contains(NF_DONE_DOT_CLS)) continue;
     if (titleEl && (ch.contains(titleEl) || titleEl.contains(ch))) continue;
     const tag = String(ch.tagName || '').toUpperCase();
     if (tag === 'DIV' || tag === 'SPAN') { rightHost = ch; break; }
@@ -1442,10 +1443,28 @@ function triggerRowReadOut(row) {
   nonDiffAnimTimers.add(tid);
 }
 
+function syncRowSelBar(row, show) {
+  if (!row || row.isConnected === false) return;
+  const bars = qa(row, '.' + NF_SEL_BAR_CLS);
+  if (!show) {
+    for (const b of bars) b.remove();
+    return;
+  }
+  let bar = bars[0] || null;
+  for (let i = 1; i < bars.length; i++) bars[i].remove();
+  if (!bar && doc?.createElement) {
+    bar = markNoTr(doc.createElement('span'));
+    bar.className = NF_SEL_BAR_CLS;
+    sa(bar, 'data-ag-owned', '1');
+    sa(bar, 'aria-hidden', 'true');
+    row.appendChild(bar);
+  }
+}
+
 function clearAllSidebarTaskGlowDom() {
   if (!doc?.querySelectorAll) return;
   mut(() => {
-    for (const d of qa(doc, '.' + NF_DONE_DOT_CLS)) d.remove();
+    for (const d of qa(doc, '.' + NF_DONE_DOT_CLS + ',.' + NF_SEL_BAR_CLS)) d.remove();
     for (const el of qa(doc, `[${A_NF_ROW}]`)) ra(el, A_NF_ROW);
     for (const el of qa(doc, `[${A_NF_TIME_HIDE}]`)) ra(el, A_NF_TIME_HIDE);
   });
@@ -1490,10 +1509,11 @@ function syncSidebarTaskGlow(force = false) {
 
   mut(() => {
     for (const row of rows) {
+      const selected = isSidebarRowSelected(row);
+      syncRowSelBar(row, selected);
       const key = resolveSidebarRowTaskKey(row);
       if (!key) continue;
       const domRunning = isSidebarRowDomRunning(row);
-      const selected = isSidebarRowSelected(row);
 
       if (domRunning) {
         taskRunningMap.set(key, now);
@@ -1940,7 +1960,7 @@ lastOutlineStructSig = ''; lastOutlineActiveIdx = -1; activeOutlineBtn = null;
 outlineItemBtnByIdx.clear(); activeOvRun.clear(); lastOutModRes = lastOutModRail = null;
 if (doc?.querySelectorAll) {
 mut(() => {
-qa(doc, '.ag-cs-code-fold-btn,.ag-cs-nav-outline-popover,.ag-cs-nav-outline-trigger,.ag-cs-sb-more-wrap,.' + NF_DONE_DOT_CLS).forEach((n) => n.remove());
+qa(doc, '.ag-cs-code-fold-btn,.ag-cs-nav-outline-popover,.ag-cs-nav-outline-trigger,.ag-cs-sb-more-wrap,.' + NF_DONE_DOT_CLS + ',.' + NF_SEL_BAR_CLS).forEach((n) => n.remove());
 for (const a of [A_NF_ROW, A_NF_TIME_HIDE]) qa(doc, `[${a}]`).forEach((el) => ra(el, a));
 for (const k of 'cs-code-folded|cs-code-sticky|perm-selected|perm-sandbox-sep|sub-running|sub-sec-running|overview-running|sp-running|sb-more-hidden|sb-more-item|scrolling|ov-sec-anim|cs-settings-dlg|cs-settings-nav|cs-nav-active|nav-label|nav-milestone|nav-dense'.split('|')) {
 const a = 'data-ag-' + k; qa(doc, `[${a}]`).forEach((el) => ra(el, a));
