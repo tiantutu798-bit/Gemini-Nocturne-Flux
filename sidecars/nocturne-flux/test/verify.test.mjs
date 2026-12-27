@@ -245,6 +245,7 @@ test('14. 侧栏任务 Apple 27 Liquid Glass 呼吸灯 & 完成未读三态（�
   assert.ok(css.includes('[data-nf-row-state="thinking"]') && css.includes('nf-lg-breathe'), 'style.css missing thinking liquid glass breathing rules');
   assert.ok(css.includes('[data-nf-row-state="done-unread"]') && css.includes('.nf-task-done-dot'), 'style.css missing done-unread & blue dot rules');
   assert.ok(css.includes('.nf-sel-bar') && css.includes('#FFE48A') && css.includes('#FFB732'), 'style.css missing warm amber selection bar rules');
+  assert.ok(css.includes('inset 0 0 0 .5px rgba(255,208,106,.58)'), 'style.css missing 0.5px hairline warm amber selection border');
   assert.ok(css.includes('[data-nf-row-state="thinking"][data-selected="true"]'), 'style.css missing thinking+selected amber focus frame');
   assert.ok(css.includes('backdrop-filter:blur(22px)') && css.includes('backdrop-filter:blur(24px)'), 'style.css missing enhanced Apple 27 Liquid Glass blur');
 
