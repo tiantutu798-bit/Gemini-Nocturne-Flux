@@ -4608,21 +4608,21 @@ html[data-standalone="true"] .app-shell {
 }
 
 .wm-multi-btn.is-running {
-  background-color: rgba(20, 74, 168, 0.42);
-  background-image: linear-gradient(142deg, rgba(30, 126, 255, 0.28) 0%, rgba(16, 92, 224, 0.18) 60%, rgba(44, 146, 255, 0.24) 100%);
+  background-color: rgba(20, 74, 168, 0.29);
+  background-image: linear-gradient(142deg, rgba(30, 126, 255, 0.20) 0%, rgba(16, 92, 224, 0.13) 60%, rgba(44, 146, 255, 0.17) 100%);
   box-shadow:
-    inset 0 0.75px 0 rgba(206, 236, 255, 0.44),
-    inset 0 0 0 0.5px rgba(108, 192, 255, 0.34),
-    0 4px 14px -5px rgba(24, 132, 255, 0.46);
+    inset 0 0.75px 0 rgba(206, 236, 255, 0.31),
+    inset 0 0 0 0.5px rgba(108, 192, 255, 0.24),
+    0 4px 14px -5px rgba(24, 132, 255, 0.32);
 }
 
 .wm-multi-btn.is-running:hover {
-  background-color: rgba(26, 86, 188, 0.5);
-  background-image: linear-gradient(142deg, rgba(38, 136, 255, 0.34) 0%, rgba(22, 104, 236, 0.24) 60%, rgba(56, 158, 255, 0.28) 100%);
+  background-color: rgba(26, 86, 188, 0.35);
+  background-image: linear-gradient(142deg, rgba(38, 136, 255, 0.24) 0%, rgba(22, 104, 236, 0.17) 60%, rgba(56, 158, 255, 0.20) 100%);
   box-shadow:
-    inset 0 0.75px 0 rgba(222, 244, 255, 0.54),
-    inset 0 0 0 0.5px rgba(132, 206, 255, 0.46),
-    0 5px 16px -5px rgba(28, 138, 255, 0.55);
+    inset 0 0.75px 0 rgba(222, 244, 255, 0.38),
+    inset 0 0 0 0.5px rgba(132, 206, 255, 0.32),
+    0 5px 16px -5px rgba(28, 138, 255, 0.38);
 }
 
 .wm-multi-dot {
@@ -4636,8 +4636,8 @@ html[data-standalone="true"] .app-shell {
 }
 
 .wm-multi-btn.is-running .wm-multi-dot {
-  background: radial-gradient(circle at 35% 30%, #f0f9ff 0%, #6cc6ff 40%, #0a84ff 85%);
-  box-shadow: 0 0 8px rgba(56, 172, 255, 0.95);
+  background: radial-gradient(circle at 35% 30%, #cbeaff 0%, #4ca8eb 42%, #096ed4 85%);
+  box-shadow: 0 0 7px rgba(56, 172, 255, 0.66);
   animation: none;
 }
 
@@ -4646,15 +4646,15 @@ html[data-standalone="true"] .app-shell {
   position: absolute;
   inset: -3px;
   border-radius: 999px;
-  border: 1px solid rgba(92, 192, 255, 0.75);
+  border: 1px solid rgba(92, 192, 255, 0.52);
   pointer-events: none;
   will-change: transform, opacity;
   animation: wm-sonar-ring 2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
 
 .wm-multi-btn.is-waiting .wm-multi-dot {
-  background: radial-gradient(circle at 35% 30%, #fff4cc 0%, #ffd166 45%, #f59e0b 88%);
-  box-shadow: 0 0 8px rgba(245, 158, 11, 0.85);
+  background: radial-gradient(circle at 35% 30%, #e5cd88 0%, #c89f48 45%, #b8760d 88%);
+  box-shadow: 0 0 6px rgba(245, 158, 11, 0.58);
   animation: wm-dot-pulse 1.6s ease-in-out infinite;
 }
 

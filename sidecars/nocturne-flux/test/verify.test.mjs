@@ -245,8 +245,8 @@ test('14. 侧栏任务 Apple 27 Liquid Glass 呼吸灯 & 完成未读三态（�
   assert.ok(uiRt.includes('[data-nf-row-state="thinking"]'), 'ui-runtime missing offscreen pause for thinking rows');
   assert.ok(css.includes('[data-nf-row-state="thinking"]') && css.includes('nf-lg-breathe'), 'style.css missing thinking liquid glass breathing rules');
   assert.ok(css.includes('[data-nf-row-state="done-unread"]') && css.includes('.nf-task-done-dot'), 'style.css missing done-unread & blue dot rules');
-  assert.ok(css.includes('.nf-sel-bar') && css.includes('#FFE48A') && css.includes('#FFB732'), 'style.css missing warm amber selection bar rules');
-  assert.ok(css.includes('inset 0 0 0 .5px rgba(255,208,106,.58)'), 'style.css missing 0.5px hairline warm amber selection border');
+  assert.ok(css.includes('.nf-sel-bar') && css.includes('#C8B068') && css.includes('#C48A24'), 'style.css missing warm amber selection bar rules');
+  assert.ok(css.includes('inset 0 0 0 .5px rgba(255,208,106,.40)'), 'style.css missing 0.5px hairline warm amber selection border');
   assert.ok(css.includes('[data-nf-row-state="thinking"][data-selected="true"]'), 'style.css missing thinking+selected amber focus frame');
   // 防跳动核心不变量：
   // 1) 旧版侧栏选中运行态覆盖规则必须隔离到 task-glow="off"，且视觉强调色运行规则不得覆盖带 data-nf-row-state 的行；
@@ -581,11 +581,11 @@ test('14. 侧栏任务 Apple 27 Liquid Glass 呼吸灯 & 完成未读三态（�
 
 test('15. 输入框/模型弹窗单道暖金亮丝、苹果同心圆角、选中冰蓝微光与极高/极速中文裁切修复', () => {
   const css = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
-  assert.ok(css.includes('border:.6px solid rgba(255,208,106,.56)'), 'composer card missing 0.6px warm amber hairline');
-  assert.ok(css.includes('border:.55px solid rgba(255,208,106,.56)'), 'model-selector-trigger missing 0.55px warm amber hairline');
+  assert.ok(css.includes('border:.6px solid rgba(255,208,106,.39)'), 'composer card missing 0.6px warm amber hairline');
+  assert.ok(css.includes('border:.55px solid rgba(255,208,106,.39)'), 'model-selector-trigger missing 0.55px warm amber hairline');
   assert.ok(css.includes('overflow-x:clip !important;overflow-y:visible !important') && css.includes('text-box:normal!important'), 'model/permissions triggers missing CJK bottom-clip fix');
-  assert.ok(css.includes('#FFD166'), 'permissions-selector-trigger missing warm gold lightning visibility boost');
-  assert.ok(css.includes('border-radius:18px!important') && css.includes('border:.6px solid rgba(255,208,106,.58)'), 'model selector panel missing 18px Apple radius & amber hairline');
+  assert.ok(css.includes('#CFA74E'), 'permissions-selector-trigger missing warm gold lightning visibility boost');
+  assert.ok(css.includes('border-radius:18px!important') && css.includes('border:.6px solid rgba(255,208,106,.41)'), 'model selector panel missing 18px Apple radius & amber hairline');
   assert.ok(css.includes('border-radius:12px!important') && css.includes('[role="menuitem"]:has(svg.lucide-check)'), 'model options missing 12px concentric radius & ice-blue selected glow');
   assert.ok(css.includes('border-radius:14px!important'), 'effort slider card missing 14px rounded glass style');
 });
