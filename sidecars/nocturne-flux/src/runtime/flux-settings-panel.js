@@ -99,8 +99,8 @@
         },
         {
           key: 'homeRipple',
-          title: '首页地平线字符波纹',
-          desc: '在首页铺设 WebGL2 字符点阵波纹，点击触发扩散',
+          title: '首页空间景深微尘',
+          desc: '在首页铺设 Vision Pro 三层 3D 视差星尘微点与散景光斑，点击绽放星尘波纹',
           type: 'bool',
         },
         {
@@ -111,8 +111,8 @@
         },
         {
           key: 'convRipple',
-          title: '对话页字符波纹',
-          desc: '在对话页背景铺设字符点阵波纹并控制强度',
+          title: '对话页空间景深微尘',
+          desc: '在对话页背景铺设无字母空间景深微尘并控制通透浓度',
           type: 'select',
           options: [
             ['off', '关闭'],

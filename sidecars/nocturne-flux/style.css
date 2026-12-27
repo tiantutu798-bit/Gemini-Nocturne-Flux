@@ -81,9 +81,9 @@ color-scheme:dark!important;--background:#0B0B0E!important;--content:#0E0E11!imp
 &[data-ag-cs-ligatures="1"]{--_fvl:contextual common-ligatures;--_ffs:"calt" 1,"liga" 1}
 & :is(pre,code,.code-block,.code-line,kbd,[data-lexical-editor="true"] code,.monaco-editor .view-lines,[data-testid="background-task-command"],.ag-prism-thought-code,.ag-prism-thought-pre){font-family:var(--ag-cs-mono-stack) !important;tab-size:2;font-variant-ligatures:var(--_fvl) !important;font-feature-settings:var(--_ffs) !important;}
 &[data-ag-cs-telemetry="off"] :is(#ag-prism-pulse-bar,[data-ag-prism-pulse-bar],[data-ag-prism-fallback="1"]),&[data-ag-cs-telemetry="off"] :is(#ag-pulse-status-bar,[data-ag-pulse-bar="true"]){display:none !important;}
-&[data-ag-cs-ambient="0"]{--ag-ambient-mul:0;--ag-prism-strength:0;& :is(.ag-cs-conv-aura-host,.ag-cs-brand-glow,.ag-cs-ripple-canvas,.ag-cs-prism-rim-cv,.ag-cs-orch-canvas){opacity:0!important;visibility:hidden!important}& :is([data-ag-overview-running="1"],[data-ag-sp-running="1"])::after{opacity:0!important}}
-&[data-ag-cs-ambient="0.35"]{--ag-ambient-mul:.45;& :is(.ag-cs-conv-aura-host,.ag-cs-brand-glow,.ag-cs-ripple-canvas,.ag-cs-orch-canvas){opacity:.38}}
-&[data-ag-cs-ambient="0.7"]{--ag-ambient-mul:.78;& :is(.ag-cs-conv-aura-host,.ag-cs-brand-glow,.ag-cs-ripple-canvas,.ag-cs-orch-canvas){opacity:.72}}
+&[data-ag-cs-ambient="0"]{--ag-ambient-mul:0;--ag-prism-strength:0;& :is(.ag-cs-conv-aura-host,.ag-cs-brand-glow,.ag-cs-ripple-canvas,.nf-stardust-stage,.ag-cs-prism-rim-cv,.ag-cs-orch-canvas){opacity:0!important;visibility:hidden!important}& :is([data-ag-overview-running="1"],[data-ag-sp-running="1"])::after{opacity:0!important}}
+&[data-ag-cs-ambient="0.35"]{--ag-ambient-mul:.45;& :is(.ag-cs-conv-aura-host,.ag-cs-ripple-canvas,.ag-cs-orch-canvas){opacity:.38}}
+&[data-ag-cs-ambient="0.7"]{--ag-ambient-mul:.78;& :is(.ag-cs-conv-aura-host,.ag-cs-ripple-canvas,.ag-cs-orch-canvas){opacity:.72}}
 &[data-ag-cs-ambient="1"]{--ag-ambient-mul:1}
 &[data-ag-cs-cjk="1"] :is([data-testid="planner-response-text"],[data-testid="agent-response"],[data-testid="artifact-view"]) :is(p,li,blockquote){line-height:1.7;letter-spacing:.005em}
 & ::selection{background:var(--bg-selection,color-mix(in srgb,var(--primary,#669DF6) 25%,#0000))}
@@ -712,3 +712,34 @@ html[data-ag-cs-style] [data-testid="model-selector-panel"] :is([role="menuitem"
 html[data-ag-cs-style] [data-testid="model-selector-panel"] :is(.ces-ag-effort-row,[data-ces-effort-row="true"]):not([data-ag-orch-p]){margin:5px 1px 4px!important;padding:9px 11px 10px!important;border-radius:14px!important;background:linear-gradient(150deg,rgba(146,92,255,.13) 0%,rgba(44,34,72,.22) 100%)!important;box-shadow:inset 0 .75px 0 rgba(224,206,255,.24),inset 0 0 0 .75px rgba(168,122,255,.28)!important}
 html[data-ag-cs-style] [data-testid="model-selector-panel"] :is(.ces-ag-effort-row,[data-ces-effort-row="true"])[data-ces-max="true"]:not([data-ag-orch-p]){box-shadow:inset 0 .75px 0 rgba(232,216,255,.34),inset 0 0 0 .75px rgba(176,126,255,.48),0 6px 18px -8px rgba(139,92,246,.52)!important}
 html[data-ag-cs-style] [data-testid="model-selector-panel"] .ces-ag-effort-row:not([data-ag-orch-p]) .ces-root:not([data-theme="claude"]) .ces-knob{background:radial-gradient(circle at 35% 28%,#FFFFFF 0%,#EEF3FF 68%,#D8E2F8 100%)!important;box-shadow:0 2px 8px rgba(0,0,0,.44),inset 0 1px 1px rgba(255,255,255,.95),0 0 0 .75px rgba(255,255,255,.45)!important}
+/* Vision Pro 空间景深微尘背景 (3D Parallax Bokeh Stardust · 无字母纯光微尘) */
+.ag-cs-ripple-host{--nf-sd-amb:1;--nf-sd-lv:1;--nf-sd-c1:rgba(46,146,255,.17);--nf-sd-c2:rgba(255,204,102,.11);--nf-sd-c3:rgba(138,108,255,.09);contain:layout style paint}
+.ag-cs-ripple-host[data-nf-sd-tone="iris"]{--nf-sd-c1:rgba(136,96,255,.19);--nf-sd-c2:rgba(82,162,255,.13);--nf-sd-c3:rgba(196,132,255,.11)}
+.ag-cs-ripple-host[data-nf-sd-tone="amber"],.ag-cs-ripple-host[data-nf-sd-tone="warm"]{--nf-sd-c1:rgba(255,198,96,.18);--nf-sd-c2:rgba(245,152,66,.12);--nf-sd-c3:rgba(128,178,255,.08)}
+.ag-cs-ripple-host[data-nf-sd-tone="mono"]{--nf-sd-c1:rgba(212,224,242,.11);--nf-sd-c2:rgba(164,178,200,.08);--nf-sd-c3:rgba(255,255,255,.05)}
+.ag-cs-ripple-host .nf-sd-horizon-glow{background:radial-gradient(58% 42% at 32% 102%,rgba(46,146,255,.22),transparent 72%),radial-gradient(52% 38% at 72% 102%,rgba(255,204,102,.15),transparent 70%),radial-gradient(42% 32% at 52% 100%,rgba(146,104,255,.11),transparent 72%);opacity:calc(.85 * var(--nf-sd-amb,1));transition:opacity .45s ease}
+.nf-stardust-stage{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:1;opacity:calc(var(--nf-sd-amb,1) * var(--nf-sd-lv,1));transition:opacity .4s ease}
+.ag-cs-ripple-host[data-ripple-mode="conv"] .nf-stardust-stage{--nf-sd-c1:rgba(46,146,255,.11);--nf-sd-c2:rgba(255,204,102,.07);--nf-sd-c3:rgba(138,108,255,.06)}
+.nf-sd-ambient{position:absolute;inset:0;pointer-events:none;background:radial-gradient(46% 52% at 18% 24%,var(--nf-sd-c1),transparent 72%),radial-gradient(44% 50% at 82% 62%,var(--nf-sd-c2),transparent 72%),radial-gradient(38% 44% at 48% 84%,var(--nf-sd-c3),transparent 74%)}
+.nf-sd-layer{position:absolute;inset:-34px;pointer-events:none;will-change:transform}
+.nf-sd-dot{position:absolute;display:block;border-radius:999px;pointer-events:none;will-change:transform,opacity;animation:nf-sd-float var(--nf-d,6.5s) ease-in-out var(--nf-dl,0s) infinite alternate}
+.nf-sd-ice{background:#DCEBFF;box-shadow:0 0 5px rgba(146,208,255,.72)}
+.nf-sd-gold{background:#FFE7AA;box-shadow:0 0 5px rgba(255,208,108,.70)}
+.nf-sd-mid-b{background:radial-gradient(circle at 35% 30%,#FFFFFF 0%,#78C8FF 52%,rgba(10,132,255,0) 100%);box-shadow:0 0 11px rgba(72,176,255,.72)}
+.nf-sd-mid-g{background:radial-gradient(circle at 35% 30%,#FFFDF2 0%,#FFD474 52%,rgba(245,168,42,0) 100%);box-shadow:0 0 11px rgba(255,206,102,.68)}
+.nf-sd-bokeh-b{background:radial-gradient(circle,rgba(98,194,255,.34) 0%,rgba(36,130,255,.12) 48%,transparent 72%);filter:blur(2px)}
+.nf-sd-bokeh-g{background:radial-gradient(circle,rgba(255,214,122,.32) 0%,rgba(245,166,46,.11) 48%,transparent 72%);filter:blur(2px)}
+.nf-sd-bokeh-v{background:radial-gradient(circle,rgba(164,128,255,.28) 0%,rgba(116,84,238,.10) 48%,transparent 72%);filter:blur(2.5px)}
+.ag-cs-ripple-host[data-ripple-mode="conv"] .nf-sd-layer-near{opacity:.66}
+.ag-cs-ripple-host[data-nf-sd-tone="mono"] .nf-sd-gold,.ag-cs-ripple-host[data-nf-sd-tone="mono"] .nf-sd-mid-g{background:radial-gradient(circle at 35% 30%,#FFFFFF 0%,#CBD5E1 56%,transparent 100%);box-shadow:0 0 8px rgba(203,213,225,.55)}
+.ag-cs-ripple-host[data-nf-sd-tone="mono"] :is(.nf-sd-bokeh-b,.nf-sd-bokeh-g,.nf-sd-bokeh-v){background:radial-gradient(circle,rgba(226,232,240,.22) 0%,rgba(148,163,184,.08) 50%,transparent 72%)}
+.nf-sd-rings{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:2}
+.nf-sd-click-ring{position:absolute;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:999px;pointer-events:none;border:1.25px solid rgba(132,212,255,.86);box-shadow:0 0 14px rgba(68,174,255,.72),inset 0 0 8px rgba(255,214,122,.42);will-change:transform,opacity;animation:nf-sd-ring .95s cubic-bezier(.16,1,.3,1) forwards}
+.nf-sd-click-ring.nf-sd-ring-liftoff{width:24px;height:24px;margin:-12px 0 0 -12px;border-color:rgba(255,216,126,.88);box-shadow:0 0 18px rgba(84,186,255,.76),inset 0 0 10px rgba(255,216,126,.55)}
+.nf-stardust-stage[data-nf-sd-swell="1"]{animation:nf-sd-swell .9s cubic-bezier(.22,1,.36,1) both}
+.ag-cs-ripple-host[data-ripple-sleep="1"] .nf-sd-dot,.ag-cs-ripple-host[data-ripple-sleep="1"] .nf-sd-click-ring,html[data-ag-cs-blur-p="1"] .nf-sd-dot{animation-play-state:paused!important}
+html[data-ag-cs-motion="off"] .nf-sd-dot,html[data-ag-cs-motion="off"] .nf-sd-click-ring{animation:none!important}
+@media (prefers-reduced-motion:reduce){:root:not([data-ag-cs-ignore-rm="1"]) .nf-sd-dot,:root:not([data-ag-cs-ignore-rm="1"]) .nf-sd-click-ring{animation:none!important}}
+@keyframes nf-sd-float{0%{transform:translate3d(0,0,0) scale(.9);opacity:.48}100%{transform:translate3d(var(--nf-tx,6px),var(--nf-ty,-8px),0) scale(1.12);opacity:1}}
+@keyframes nf-sd-ring{0%{opacity:.92;transform:scale(.45)}100%{opacity:0;transform:scale(11.5)}}
+@keyframes nf-sd-swell{0%{filter:brightness(1)}36%{filter:brightness(1.26)}100%{filter:brightness(1)}}

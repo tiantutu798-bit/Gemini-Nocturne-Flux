@@ -487,4 +487,213 @@ test('15. 输入框/模型弹窗单道暖金亮丝、苹果同心圆角、选中
   assert.ok(css.includes('border-radius:14px!important'), 'effort slider card missing 14px rounded glass style');
 });
 
-console.log(`\nSummary: ${passed}/15 tests passed.`);
+test('16. Vision Pro 空间景深微尘背景替换字符点阵（无字母、三层视差、点击波纹、休眠与清理）', () => {
+  const hostSrc = fs.readFileSync(path.join(ROOT, 'home-ripple-host.js'), 'utf8');
+  const css = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
+  const panelSrc = fs.readFileSync(path.join(ROOT, 'src/runtime/flux-settings-panel.js'), 'utf8');
+
+  assert.ok(!hostSrc.includes('createGlyphField'), 'home-ripple-host must no longer invoke ASCII createGlyphField');
+  assert.ok(!hostSrc.includes('ag-cs-ripple-canvas'), 'home-ripple-host must no longer mount ASCII character canvas');
+  assert.ok(hostSrc.includes('nf-stardust-stage') && hostSrc.includes('nf-sd-layer-near'), 'missing 3-layer spatial bokeh stardust DOM');
+  assert.ok(css.includes('.nf-stardust-stage') && css.includes('.nf-sd-bokeh-b') && css.includes('.nf-sd-click-ring') && css.includes('@keyframes nf-sd-float'), 'style.css missing spatial bokeh stardust rules');
+  assert.ok(panelSrc.includes('首页空间景深微尘') && panelSrc.includes('对话页空间景深微尘'), 'settings panel missing updated stardust labels');
+
+  // 校验打包后的核心样式切片确实包含空间景深微尘，确保首页与对话页立即可见
+  const cssPack = require(path.join(ROOT, 'src/compiler/css-pack.cjs'));
+  const buckets = cssPack.splitCssIntoBuckets(cssPack.flattenNestedCss(css));
+  assert.ok(buckets.core.includes('.nf-stardust-stage') && buckets.core.includes('nf-sd-float'), 'core CSS bucket must include spatial stardust stage & keyframes');
+
+  // 轻量 DOM 沙箱实测首页/对话页切换、三层视差、点击波纹、流式休眠与卸载清理
+  const origDoc = global.document;
+  const origWin = global.window;
+  const origRaf = global.requestAnimationFrame;
+  const origCaf = global.cancelAnimationFrame;
+
+  const mkNode = (tag, attrs = {}) => {
+    const el = {
+      tagName: String(tag).toUpperCase(),
+      className: '',
+      children: [],
+      childNodes: null,
+      parentElement: null,
+      parentNode: null,
+      dataset: {},
+      style: {
+        _vars: new Map(),
+        setProperty(k, v) { this._vars.set(k, String(v)); },
+        getPropertyValue(k) { return this._vars.get(k) || ''; },
+      },
+      _attrs: new Map(),
+      _listeners: new Map(),
+      hidden: false,
+      get isConnected() { let p = this; while (p) { if (p === htmlEl) return true; p = p.parentElement; } return false; },
+      get firstChild() { return this.children[0] || null; },
+      getAttribute(k) { return this._attrs.has(k) ? this._attrs.get(k) : null; },
+      hasAttribute(k) { return this._attrs.has(k); },
+      setAttribute(k, v) { this._attrs.set(k, String(v)); if (k === 'class') this.className = String(v); },
+      removeAttribute(k) { this._attrs.delete(k); },
+      appendChild(c) {
+        if (c.parentElement) c.remove();
+        c.parentElement = c.parentNode = this;
+        this.children.push(c);
+        return c;
+      },
+      insertBefore(c, ref) {
+        if (c.parentElement) c.remove();
+        c.parentElement = c.parentNode = this;
+        const idx = ref ? this.children.indexOf(ref) : -1;
+        if (idx >= 0) this.children.splice(idx, 0, c);
+        else this.children.push(c);
+        return c;
+      },
+      remove() {
+        if (!this.parentElement) return;
+        const i = this.parentElement.children.indexOf(this);
+        if (i >= 0) this.parentElement.children.splice(i, 1);
+        this.parentElement = this.parentNode = null;
+      },
+      addEventListener(ev, fn) { this._listeners.set(ev, fn); },
+      removeEventListener(ev) { this._listeners.delete(ev); },
+      getBoundingClientRect() { return { left: 0, top: 0, width: 1200, height: 800 }; },
+      contains(node) {
+        let p = node;
+        while (p) { if (p === this) return true; p = p.parentElement; }
+        return false;
+      },
+      matches(sel) {
+        if (sel === '.agy-home') return this.className.split(/\s+/).includes('agy-home');
+        if (sel === '[data-main-content-body]') return this.hasAttribute('data-main-content-body');
+        if (sel === '[data-testid="conversation-view"]') return this.getAttribute('data-testid') === 'conversation-view';
+        if (sel.startsWith('.')) return this.className.split(/\s+/).includes(sel.slice(1));
+        return false;
+      },
+      closest(sel) {
+        const parts = sel.split(',').map((s) => s.trim()).filter(Boolean);
+        let p = this;
+        while (p) {
+          if (parts.some((pt) => p.matches(pt))) return p;
+          p = p.parentElement;
+        }
+        return null;
+      },
+      querySelectorAll(sel) {
+        const out = [];
+        const walk = (n) => {
+          for (const c of n.children) {
+            if (c.matches(sel)) out.push(c);
+            walk(c);
+          }
+        };
+        walk(this);
+        return out;
+      },
+      querySelector(sel) { return this.querySelectorAll(sel)[0] || null; },
+    };
+    el.childNodes = el.children;
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+    return el;
+  };
+
+  const htmlEl = mkNode('html', { 'data-ag-cs-style': '1' });
+  const bodyEl = mkNode('body');
+  const homeEl = mkNode('div', { class: 'agy-home' });
+  htmlEl.appendChild(bodyEl);
+  bodyEl.appendChild(homeEl);
+
+  const mockDoc = {
+    documentElement: htmlEl,
+    body: bodyEl,
+    hidden: false,
+    createElement: (tag) => mkNode(tag),
+    querySelector: (sel) => htmlEl.querySelector(sel),
+    querySelectorAll: (sel) => htmlEl.querySelectorAll(sel),
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  };
+  const mockWin = { addEventListener: () => {}, removeEventListener: () => {} };
+
+  let convRunning = false;
+  let convLevel = 'subtle';
+  let mascotPresses = 0;
+
+  global.document = mockDoc;
+  global.window = mockWin;
+  global.requestAnimationFrame = undefined;
+  global.cancelAnimationFrame = undefined;
+
+  const mod = require(path.join(ROOT, 'home-ripple-host.js'));
+  const ctl = mod.createHomeRippleController({
+    isDestroyed: () => false,
+    isAllowed: () => true,
+    isGlowAllowed: () => true,
+    isConvAllowed: () => convLevel !== 'off',
+    getConvLevel: () => convLevel,
+    isConvRunning: () => convRunning,
+    isDarkTheme: () => true,
+    motionReduced: () => false,
+    getAmbientIntensity: () => 1,
+    getAccentTone: () => 'follow',
+    onPointerPressMascot: () => { mascotPresses += 1; },
+  });
+
+  try {
+    // 1) 首页挂载：必须包含底部柔光 + 三层空间星尘微点（零 canvas），且含 26+12+6=44 颗粒子
+    ctl.sync();
+    const m = ctl.getMount();
+    assert.ok(m && m.host && m.stage && m.glowEl, 'home mount must create host, stage, and horizon glow');
+    assert.equal(m.host.querySelectorAll('.nf-sd-layer-far').length, 1);
+    assert.equal(m.host.querySelectorAll('.nf-sd-layer-mid').length, 1);
+    assert.equal(m.host.querySelectorAll('.nf-sd-layer-near').length, 1);
+    assert.equal(m.host.querySelectorAll('.nf-sd-dot').length, 44, 'expected 26 far + 12 mid + 6 near stardust dots');
+    assert.equal(m.host.querySelectorAll('canvas').length, 0, 'must not render any canvas element');
+
+    // 2) 鼠标移动产生 3D 分层视差（近景位移 > 中景 > 远景）
+    const onMove = homeEl._listeners.get('pointermove');
+    assert.equal(typeof onMove, 'function');
+    onMove({ clientX: 1200, clientY: 800, target: homeEl });
+    const farTf = m.host.querySelector('.nf-sd-layer-far').style.transform;
+    const midTf = m.host.querySelector('.nf-sd-layer-mid').style.transform;
+    const nearTf = m.host.querySelector('.nf-sd-layer-near').style.transform;
+    assert.ok(farTf.includes('7.00px') && midTf.includes('16.00px') && nearTf.includes('28.00px'), `unexpected 3D parallax transforms: ${farTf} / ${midTf} / ${nearTf}`);
+
+    // 3) 左键点击空白区绽放星尘波纹并触发首页吉祥物回调
+    const onPress = homeEl._listeners.get('pointerdown');
+    onPress({ button: 0, clientX: 600, clientY: 400, target: homeEl });
+    assert.equal(m.host.querySelectorAll('.nf-sd-click-ring').length, 1, 'click must spawn stardust ripple ring');
+    assert.equal(mascotPresses, 1, 'home click must still notify mascot callback');
+
+    // 4) 切入对话页：自动切换为 conv 模式、写入 data-ag-cs-conv-ripple 与 conv 浓度，流式生成时自动休眠
+    homeEl.remove();
+    const mainBody = mkNode('div', { 'data-main-content-body': '1' });
+    const convView = mkNode('div', { 'data-testid': 'conversation-view' });
+    mainBody.appendChild(convView);
+    bodyEl.appendChild(mainBody);
+    ctl.sync();
+    assert.equal(m.mode, 'conv');
+    assert.equal(htmlEl.getAttribute('data-ag-cs-conv-ripple'), '1');
+    assert.equal(mainBody.getAttribute('data-ag-cs-conv-ripple-host'), '1');
+    assert.equal(m.host.style.getPropertyValue('--nf-sd-lv'), '0.68');
+    assert.equal(m.glowEl, null, 'conv mode must hide home horizon glow');
+
+    convRunning = true;
+    ctl.sync();
+    assert.equal(m.host.getAttribute('data-ripple-sleep'), '1', 'streaming conversation must pause stardust animations');
+    convRunning = false;
+    ctl.sync();
+    assert.equal(m.host.hasAttribute('data-ripple-sleep'), false, 'ending stream must resume stardust animations');
+
+    // 5) 卸载清理：DOM 与状态属性彻底清除
+    ctl.unmount();
+    assert.equal(ctl.getMount(), null);
+    assert.equal(htmlEl.hasAttribute('data-ag-cs-conv-ripple'), false);
+    assert.equal(mainBody.hasAttribute('data-ag-cs-conv-ripple-host'), false);
+  } finally {
+    ctl.unmount();
+    global.document = origDoc;
+    global.window = origWin;
+    global.requestAnimationFrame = origRaf;
+    global.cancelAnimationFrame = origCaf;
+  }
+});
+
+console.log(`\nSummary: ${passed}/16 tests passed.`);
