@@ -376,17 +376,20 @@ export function computeRuntimeCodeVersion() {
       // 忽略目录列举异常
     }
   }
+  let totalSize = 0;
   for (const file of candidates) {
     try {
       if (existsSync(file)) {
-        const mtime = Math.floor(statSync(file).mtimeMs || 0);
+        const st = statSync(file);
+        const mtime = Math.floor(st.mtimeMs || 0);
+        totalSize += st.size || 0;
         if (mtime > maxMtime) maxMtime = mtime;
       }
     } catch {
       // 忽略单文件 stat 异常
     }
   }
-  return String(maxMtime || Date.now());
+  return maxMtime ? `${maxMtime}-${totalSize}` : String(Date.now());
 }
 
 // ---------------------------------------------------------------------------

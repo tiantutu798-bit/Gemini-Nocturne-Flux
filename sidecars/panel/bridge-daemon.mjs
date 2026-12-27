@@ -42,17 +42,26 @@ export async function startBridgeDaemon() {
     onRestart: triggerRestart,
   });
 
+  let pendingDriftVersion = '';
+  let pendingDriftAt = 0;
   const driftWatchTimer = setInterval(() => {
     if (shuttingDown) return;
     try {
       const diskVersion = String(computeRuntimeCodeVersion() || '');
       if (bootBundleVersion && diskVersion && diskVersion !== String(bootBundleVersion)) {
-        triggerRestart();
+        if (pendingDriftVersion !== diskVersion) {
+          pendingDriftVersion = diskVersion;
+          pendingDriftAt = Date.now();
+        } else if (Date.now() - pendingDriftAt >= 450) {
+          triggerRestart();
+        }
+      } else {
+        pendingDriftVersion = '';
       }
     } catch {
       // 忽略文件覆盖期间瞬态 stat 异常
     }
-  }, 3000);
+  }, 1500);
   driftWatchTimer.unref?.();
 
   function resolveDesiredStandalonePort(settingsOverride = null) {

@@ -22,6 +22,43 @@ const PID_FILE = path.join(DATA_DIR, '.nocturne-flux.pid');
 const WATCH = process.argv.includes('--watch');
 const MANAGED = process.argv.includes('--managed');
 const LOG_FILE = path.join(DATA_DIR, 'nocturne-flux-watch.log');
+const CODE_EXT_RE = /\.(?:js|cjs|mjs|css)$/i;
+const IGNORED_DIRS = new Set(['node_modules', '.git', 'test', 'tests']);
+const IGNORED_FILES = new Set(['config.json', '.nocturne-flux.pid', 'nocturne-flux-watch.log']);
+
+function computeFluxCodeSig(rootDir = ROOT_DIR) {
+  let count = 0;
+  let maxMtime = 0;
+  let totalSize = 0;
+  const walk = (dir, depth = 0) => {
+    if (depth > 4) return;
+    let items;
+    try {
+      items = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const ent of items) {
+      const name = ent.name;
+      if (ent.isDirectory()) {
+        if (!IGNORED_DIRS.has(name) && !name.startsWith('.')) {
+          walk(path.join(dir, name), depth + 1);
+        }
+        continue;
+      }
+      if (!ent.isFile() || IGNORED_FILES.has(name) || !CODE_EXT_RE.test(name)) continue;
+      try {
+        const st = fs.statSync(path.join(dir, name));
+        count += 1;
+        totalSize += st.size || 0;
+        const mt = Math.floor(st.mtimeMs || 0);
+        if (mt > maxMtime) maxMtime = mt;
+      } catch {}
+    }
+  };
+  walk(rootDir, 0);
+  return `${count}:${maxMtime}:${totalSize}`;
+}
 
 const store = createConfigStore(ROOT_DIR);
 const builder = createFluxBuilder(ROOT_DIR);
@@ -262,8 +299,11 @@ async function runWatcher() {
     }
   };
 
-  // 监听磁盘 config.json 外部手动编辑（带重入锁与前置签名更新，杜绝慢同步触发循环热重载）
+  // 监听磁盘 config.json 外部编辑 + 源码热重载签名（带防抖与重入锁，实现保存即生效）
   let lastCfgSig = '';
+  let bootCodeSig = computeFluxCodeSig(ROOT_DIR);
+  let pendingCodeSig = '';
+  let pendingCodeAt = 0;
   let pollInFlight = false;
   const updateCfgSigFromDisk = () => {
     try {
@@ -277,6 +317,28 @@ async function runWatcher() {
     if (shuttingDown || pollInFlight) return;
     pollInFlight = true;
     try {
+      try {
+        const curCodeSig = computeFluxCodeSig(ROOT_DIR);
+        if (bootCodeSig && curCodeSig && curCodeSig !== bootCodeSig) {
+          if (pendingCodeSig !== curCodeSig) {
+            pendingCodeSig = curCodeSig;
+            pendingCodeAt = Date.now();
+          } else if (Date.now() - pendingCodeAt >= 450) {
+            if (MANAGED) {
+              log('检测到源码更新，零闪白热重启守护以加载最新版本...');
+              await cleanup(false);
+              return;
+            }
+            bootCodeSig = curCodeSig;
+            pendingCodeSig = '';
+            log('检测到源码更新，重新编译并热同步至所有窗口...');
+            await syncAllEntries(true);
+          }
+        } else {
+          pendingCodeSig = '';
+        }
+      } catch {}
+
       try {
         if (fs.existsSync(store.configFile)) {
           const st = fs.statSync(store.configFile);
@@ -361,7 +423,7 @@ async function runWatcher() {
 
   log(`Nocturne Flux v${builder.version} 守护启动 (PID ${process.pid})，等待 Antigravity 窗口...`);
   await poll();
-  const timer = setInterval(poll, 2500);
+  const timer = setInterval(poll, 1500);
 }
 
 if (require.main === module) {
@@ -371,4 +433,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { readPort, buildAllChannelPayloads, applySettingPayload };
+module.exports = { readPort, buildAllChannelPayloads, applySettingPayload, computeFluxCodeSig };

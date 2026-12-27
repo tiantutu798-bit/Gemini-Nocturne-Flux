@@ -256,7 +256,7 @@
   ];
 
   const CSS_TEXT = `
-#${PANEL_ID}{margin-top:16px;border-radius:12px;border:1px solid rgba(218,228,255,.12);background:linear-gradient(180deg,rgba(24,26,34,.92),rgba(15,16,22,.96));box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 10px 28px -12px rgba(0,0,0,.6);overflow:hidden;color:#F2F2F5;font-family:var(--font-sans,system-ui,sans-serif)}
+#${PANEL_ID}{margin-top:16px;border-radius:12px;border:1px solid rgba(218,228,255,.12);background:linear-gradient(180deg,rgba(24,26,34,.92),rgba(15,16,22,.96));box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 10px 28px -12px rgba(0,0,0,.6);overflow:hidden;color:#F2F2F5;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','PingFang SC','Hiragino Sans GB',sans-serif}
 #${PANEL_ID} .nf-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;cursor:pointer;user-select:none;background:radial-gradient(90% 120% at 0% 0%,rgba(102,157,246,.14),transparent 65%)}
 #${PANEL_ID} .nf-title-wrap{display:flex;flex-direction:column;gap:2px}
 #${PANEL_ID} .nf-title{font-size:13px;font-weight:600;letter-spacing:.01em;display:flex;align-items:center;gap:8px}
