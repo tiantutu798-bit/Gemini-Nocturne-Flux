@@ -551,6 +551,7 @@ export function buildBundle(panelDir = PANEL_DIR) {
     'src/components/widgets/QuotaResetAfterglow.js',
     'src/components/widgets/CapsuleBarWidget.js',
     'src/components/widgets/TurnUsageCardWidget.js',
+    'src/components/widgets/ThoughtTranslatorWidget.js',
     'src/components/widgets/StepTableWidget.js',
     'src/components/settings/structurePreviewMock.js',
     'src/components/settings/CollapsibleSection.js',

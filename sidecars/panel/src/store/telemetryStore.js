@@ -38,6 +38,7 @@ import {
   normalizePopoverWidthMode,
   normalizeStepTableColumns,
   normalizeStepTokenComboFormat,
+  normalizeThoughtTranslationMode,
   normalizeTopbarCapsuleSlots,
   normalizeWeeklyLimitMode,
   normalizeWindowMountMode,
@@ -245,6 +246,18 @@ export function isEquivalentTelemetry(prev, next) {
     return false;
   }
   if ((pSet?.showTopbarMultiSession !== false) !== (nSet?.showTopbarMultiSession !== false)) {
+    return false;
+  }
+  if ((pSet?.enableThoughtTranslation !== false) !== (nSet?.enableThoughtTranslation !== false)) {
+    return false;
+  }
+  if ((pSet?.keepThinkingExpanded !== false) !== (nSet?.keepThinkingExpanded !== false)) {
+    return false;
+  }
+  if (
+    normalizeThoughtTranslationMode(pSet?.thoughtTranslationMode) !==
+    normalizeThoughtTranslationMode(nSet?.thoughtTranslationMode)
+  ) {
     return false;
   }
   if (Boolean(pSet?.showStepTurnRail) !== Boolean(nSet?.showStepTurnRail)) {
@@ -880,6 +893,17 @@ export async function saveSettingsPatch(patch) {
   }
   if (Object.prototype.hasOwnProperty.call(safePatch, 'showTopbarMultiSession')) {
     safePatch.showTopbarMultiSession = Boolean(safePatch.showTopbarMultiSession);
+  }
+  if (Object.prototype.hasOwnProperty.call(safePatch, 'enableThoughtTranslation')) {
+    safePatch.enableThoughtTranslation = Boolean(safePatch.enableThoughtTranslation);
+  }
+  if (Object.prototype.hasOwnProperty.call(safePatch, 'keepThinkingExpanded')) {
+    safePatch.keepThinkingExpanded = Boolean(safePatch.keepThinkingExpanded);
+  }
+  if (Object.prototype.hasOwnProperty.call(safePatch, 'thoughtTranslationMode')) {
+    safePatch.thoughtTranslationMode = normalizeThoughtTranslationMode(
+      safePatch.thoughtTranslationMode
+    );
   }
   if (Object.prototype.hasOwnProperty.call(safePatch, 'showStepTurnRail')) {
     safePatch.showStepTurnRail = Boolean(safePatch.showStepTurnRail);

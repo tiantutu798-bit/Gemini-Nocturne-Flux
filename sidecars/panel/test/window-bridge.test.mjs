@@ -1604,7 +1604,11 @@ test('Compiled app.js mounts dual Shadow DOM hosts, tracks /c/<uuid> routes, pro
 
     // Toggle popover width mode (auto -> custom 640px -> step +10px -> auto), topbar multi-session switch (show -> hide -> show), and CLI bottom capsule switch (on -> off -> on)
     const topbarSegBtns = sec0.querySelectorAll('.seg-btn');
-    assert.equal(topbarSegBtns.length, 6, 'Popover width + Topbar multi-session + CLI bottom capsule toggles render 6 buttons');
+    assert.equal(
+      topbarSegBtns.length,
+      12,
+      'Popover width + Topbar multi-session + CLI bottom capsule + Thinking translation toggle/mode + keep-expanded render 12 buttons'
+    );
     const popWidthInput = sec0.querySelector('.num-field');
     const popWidthStepBtns = sec0.querySelectorAll('.num-step-btn');
     assert.ok(popWidthInput, 'CustomNumberInput field exists without native <input type="number">');
@@ -1643,6 +1647,25 @@ test('Compiled app.js mounts dual Shadow DOM hosts, tracks /c/<uuid> routes, pro
     topbarSegBtns[4].dispatchEvent({ type: 'click', stopPropagation() {} });
     await new Promise((r) => setTimeout(r, 30));
     assert.equal(mockSettings.enableCliStatusLine, true, 'CLI bottom capsule toggle restores enableCliStatusLine');
+
+    topbarSegBtns[9].dispatchEvent({ type: 'click', stopPropagation() {} });
+    await new Promise((r) => setTimeout(r, 30));
+    assert.equal(mockSettings.thoughtTranslationMode, 'bilingual', 'Thinking translation mode switches to bilingual');
+    topbarSegBtns[8].dispatchEvent({ type: 'click', stopPropagation() {} });
+    await new Promise((r) => setTimeout(r, 30));
+    assert.equal(mockSettings.thoughtTranslationMode, 'zh_only', 'Thinking translation mode restores to zh_only');
+    topbarSegBtns[7].dispatchEvent({ type: 'click', stopPropagation() {} });
+    await new Promise((r) => setTimeout(r, 30));
+    assert.equal(mockSettings.enableThoughtTranslation, false, 'Thinking translation toggle turns off enableThoughtTranslation');
+    topbarSegBtns[6].dispatchEvent({ type: 'click', stopPropagation() {} });
+    await new Promise((r) => setTimeout(r, 30));
+    assert.equal(mockSettings.enableThoughtTranslation, true, 'Thinking translation toggle restores enableThoughtTranslation');
+    topbarSegBtns[11].dispatchEvent({ type: 'click', stopPropagation() {} });
+    await new Promise((r) => setTimeout(r, 30));
+    assert.equal(mockSettings.keepThinkingExpanded, false, 'Keep thinking expanded toggle turns off keepThinkingExpanded');
+    topbarSegBtns[10].dispatchEvent({ type: 'click', stopPropagation() {} });
+    await new Promise((r) => setTimeout(r, 30));
+    assert.equal(mockSettings.keepThinkingExpanded, true, 'Keep thinking expanded toggle restores keepThinkingExpanded');
 
     // Dynamic 1..6 capsule slots via EditableSlotList (+ / - / ↑ / ↓ & mouse drag-and-drop)
     const capSlots = capsuleHost.shadowRoot.querySelectorAll('.wm-cap-slot');

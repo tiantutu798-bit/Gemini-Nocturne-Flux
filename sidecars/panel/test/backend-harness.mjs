@@ -39,6 +39,7 @@ const BACKEND_MODULE_FILES = [
   '../backend/local-scanner.mjs',
   '../backend/usage-aggregator.mjs',
   '../backend/turn-quota-ledger.mjs',
+  '../backend/thought-translator.mjs',
   '../backend/telemetry-builder.mjs',
   '../backend/desktop-launcher-config.mjs',
   '../backend/window-bridge.mjs',

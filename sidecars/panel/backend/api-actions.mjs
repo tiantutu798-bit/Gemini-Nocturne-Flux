@@ -44,6 +44,7 @@ import {
 } from './plugin-updater.mjs';
 import { getCloudStatus } from './pricing-catalog.mjs';
 import { getDefaultTurnQuotaLedger } from './turn-quota-ledger.mjs';
+import { translateThoughtSegments } from './thought-translator.mjs';
 import { buildTelemetryPayload } from './telemetry-builder.mjs';
 import {
   ensureDesktopLaunchEntriesConfigured,
@@ -476,6 +477,16 @@ export async function executeBridgeRelaunchAction() {
   };
 }
 
+export async function executeTranslateThoughtAction(data) {
+  const result = await translateThoughtSegments(data);
+  return {
+    status: 200,
+    contentType: 'application/json',
+    headers: { 'Cache-Control': 'no-store' },
+    body: JSON.stringify(result),
+  };
+}
+
 const BRIDGE_ROUTE_LOOKUP = new Map(
   BRIDGE_API_ROUTE_DEFS.map((r) => [`${r.method}:${r.path}`, r.action])
 );
@@ -525,6 +536,8 @@ export async function dispatchBridgeApiRequest(pathname, method, data, opts = un
       return executePluginUpdateAction();
     case 'bridge_relaunch':
       return executeBridgeRelaunchAction();
+    case 'translate_thought':
+      return executeTranslateThoughtAction(data);
     default:
       return {
         status: 404,

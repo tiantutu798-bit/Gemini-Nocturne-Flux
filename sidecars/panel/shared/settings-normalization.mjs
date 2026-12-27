@@ -446,3 +446,14 @@ export function normalizeStandalonePort(port) {
   if (num >= 1024 && num <= 65535) return num;
   return 0;
 }
+
+/**
+ * 归一化思考过程翻译显示模式（`'zh_only'` 仅看译文 | `'bilingual'` 中英对照，默认 `'zh_only'`）。
+ *
+ * @param {unknown} mode
+ * @returns {'zh_only'|'bilingual'}
+ */
+export function normalizeThoughtTranslationMode(mode) {
+  const m = String(mode ?? '').trim().toLowerCase();
+  return m === 'bilingual' || m === 'dual' ? 'bilingual' : 'zh_only';
+}

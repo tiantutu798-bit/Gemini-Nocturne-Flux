@@ -45,6 +45,10 @@ import {
   disposeTurnUsageCardsInViewport,
   syncTurnUsageCardsInViewport,
 } from '../widgets/TurnUsageCardWidget.js';
+import {
+  disposeThoughtTranslationsInViewport,
+  syncThoughtTranslationsInViewport,
+} from '../widgets/ThoughtTranslatorWidget.js';
 import { LiveActivityWidget } from '../widgets/LiveActivityWidget.js';
 import { createDynamicWidgetHost } from '../../registries/widgetRegistry.js';
 import {
@@ -2350,6 +2354,37 @@ export function mountWindowOverlay() {
   }
 
   let turnCardsRafId = 0;
+  let thoughtTranslateRafId = 0;
+
+  function syncThoughtTranslationsNow() {
+    if (disposed) return;
+    const curTel = telemetryStore.getState().telemetry;
+    const mountMode = normalizeClientWindowMountMode(
+      curTel?.settings?.windowMountMode,
+      curTel?.settings?.enableWindowOverlay
+    );
+    if (curTel && (curTel.settings?.enableWindowOverlay === false || mountMode === 'sidebar')) {
+      disposeThoughtTranslationsInViewport(document);
+      return;
+    }
+    syncThoughtTranslationsInViewport({
+      rootDoc: document,
+      settings: curTel?.settings || null,
+    });
+  }
+
+  function scheduleThoughtTranslationsSync() {
+    if (disposed) return;
+    if (typeof requestAnimationFrame === 'function') {
+      if (thoughtTranslateRafId) return;
+      thoughtTranslateRafId = requestAnimationFrame(() => {
+        thoughtTranslateRafId = 0;
+        syncThoughtTranslationsNow();
+      });
+    } else {
+      syncThoughtTranslationsNow();
+    }
+  }
 
   function syncTurnCardsNow() {
     if (disposed) return;
@@ -2372,9 +2407,11 @@ export function mountWindowOverlay() {
       turnCardsRafId = requestAnimationFrame(() => {
         turnCardsRafId = 0;
         syncTurnCardsNow();
+    syncThoughtTranslationsNow();
       });
     } else {
       syncTurnCardsNow();
+    syncThoughtTranslationsNow();
     }
   }
 
@@ -2565,6 +2602,7 @@ export function mountWindowOverlay() {
     }
 
     syncTurnCardsNow();
+    syncThoughtTranslationsNow();
 
     const { agents, scopedConv: overviewScopedConv, ctxAgent, aggregated } =
       resolveScopedConversation(telemetry, 'all', uiSt.ctxInspectorAgentId);
@@ -2837,8 +2875,9 @@ export function mountWindowOverlay() {
         const isAmbientOwnNode = (n) => {
           if (!n || typeof n !== 'object') return false;
           if (n === capsuleHost || n === portalHost) return true;
-          if (n.id === 'ag-usage-monitor-turn-styles') return true;
+          if (n.id === 'ag-usage-monitor-turn-styles' || n.id === 'ag-usage-monitor-thought-zh-styles') return true;
           if (n.getAttribute?.('data-ag-turn-usage') === 'true') return true;
+          if (n.getAttribute?.('data-ag-thought-zh') === '1') return true;
           if (n.getAttribute?.('data-ag-owned') === '1') return true;
           const cls = typeof n.className === 'string' ? n.className : '';
           if (
@@ -2855,7 +2894,7 @@ export function mountWindowOverlay() {
           if (
             typeof n.closest === 'function' &&
             n.closest(
-              '[data-ag-turn-usage="true"],.ag-cs-ripple-host,.ag-cs-conv-aura-host,.ag-cs-crab,[data-ag-owned="1"]'
+              '[data-ag-turn-usage="true"],[data-ag-thought-zh="1"],.ag-cs-ripple-host,.ag-cs-conv-aura-host,.ag-cs-crab,[data-ag-owned="1"]'
             )
           ) {
             return true;
@@ -2881,6 +2920,19 @@ export function mountWindowOverlay() {
           if (isInternalOnly) {
             return;
           }
+          const isOnlyAriaExpanded =
+            Array.isArray(records) &&
+            records.length > 0 &&
+            records.every((r) => r?.type === 'attributes' && r?.attributeName === 'aria-expanded');
+          if (isOnlyAriaExpanded) {
+            const hasThoughtTrigger = records.some(
+              (r) => r?.target?.getAttribute?.('data-testid') === 'thinking-collapsible-trigger'
+            );
+            if (hasThoughtTrigger) {
+              scheduleThoughtTranslationsSync();
+            }
+            return;
+          }
           syncHostRouteIfChanged();
           if (!observedWorkbench) {
             ensureWorkbenchThemeObserved();
@@ -2890,12 +2942,13 @@ export function mountWindowOverlay() {
             scheduleDockSync();
           }
           scheduleTurnCardsSync();
+          scheduleThoughtTranslationsSync();
         });
         hostDomObserver.observe(document.body, {
           childList: true,
           subtree: true,
           attributes: true,
-          attributeFilter: ['data-cascade-id', 'data-selected'],
+          attributeFilter: ['data-cascade-id', 'data-selected', 'aria-expanded'],
         });
       }
     }
@@ -2925,6 +2978,7 @@ export function mountWindowOverlay() {
 
   ensureCapsuleDocked();
   renderCapsuleTelemetry();
+  scheduleThoughtTranslationsSync();
   const allowMultiCarryOver =
     telemetryStore.getState().telemetry?.settings?.showTopbarMultiSession !== false;
   if (carryOverPopoverOpen) {
@@ -3052,7 +3106,12 @@ export function mountWindowOverlay() {
         cancelAnimationFrame(turnCardsRafId);
         turnCardsRafId = 0;
       }
+      if (thoughtTranslateRafId && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(thoughtTranslateRafId);
+        thoughtTranslateRafId = 0;
+      }
       disposeTurnUsageCardsInViewport(document);
+      disposeThoughtTranslationsInViewport(document);
       if (pendingAfterglowTimer) {
         clearTimeout(pendingAfterglowTimer);
         pendingAfterglowTimer = null;

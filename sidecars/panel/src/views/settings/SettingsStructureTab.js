@@ -7,6 +7,7 @@
  */
 
 import { WINDOW_OVERLAY_KEY } from '../../../shared/window-bridge-protocol.mjs';
+import { normalizeThoughtTranslationMode } from '../../../shared/settings-normalization.mjs';
 import { callSidecarApi } from '../../core/httpClient.js';
 import { defineComponent } from '../../core/component.js';
 import { h, patchAttr, patchClasses, patchText } from '../../core/domPatch.js';
@@ -88,6 +89,13 @@ function getEnableToggleOptions() {
   ];
 }
 
+function getThoughtModeOptions() {
+  return [
+    { value: 'zh_only', label: t('settings.str.thoughtModeZhOnly') },
+    { value: 'bilingual', label: t('settings.str.thoughtModeBilingual') },
+  ];
+}
+
 function getPopoverWidthModeOptions() {
   return [
     { value: 'auto', label: t('settings.str.popoverWidthAuto') },
@@ -112,6 +120,9 @@ export const SettingsStructureTab = defineComponent({
     let draftPopoverWidth = DEFAULT_CLIENT_POPOVER_WIDTH;
     let draftEnableCliStatusLine = true;
     let draftShowTopbarMulti = true;
+    let draftEnableThoughtTranslation = true;
+    let draftThoughtTranslationMode = 'zh_only';
+    let draftKeepThinkingExpanded = true;
     let draftTopbarSlots = [...DEFAULT_CLIENT_TOPBAR_SLOTS];
     let draftHoverModules = [...DEFAULT_CLIENT_HOVER_MODULES];
     let draftOverviewModules = [...DEFAULT_CLIENT_OVERVIEW_MODULES];
@@ -139,6 +150,9 @@ export const SettingsStructureTab = defineComponent({
         popoverWidth: draftPopoverWidth,
         enableCliStatusLine: draftEnableCliStatusLine,
         showTopbarMultiSession: draftShowTopbarMulti,
+        enableThoughtTranslation: draftEnableThoughtTranslation,
+        thoughtTranslationMode: draftThoughtTranslationMode,
+        keepThinkingExpanded: draftKeepThinkingExpanded,
         topbarCapsuleSlots: draftTopbarSlots,
         hoverModules: draftHoverModules,
         overviewModules: draftOverviewModules,
@@ -229,6 +243,18 @@ export const SettingsStructureTab = defineComponent({
       className: 'form-label',
       text: t('settings.str.cliCapsuleToggle'),
     });
+    const thoughtTranslateLabelEl = h('span', {
+      className: 'form-label',
+      text: t('settings.str.thoughtTranslateToggle'),
+    });
+    const thoughtTranslateModeLabelEl = h('span', {
+      className: 'form-label',
+      text: t('settings.str.thoughtTranslateMode'),
+    });
+    const keepThinkingExpandedLabelEl = h('span', {
+      className: 'form-label',
+      text: t('settings.str.keepThinkingExpanded'),
+    });
     const capsuleSlotsLabelEl = h('span', {
       className: 'form-label',
       text: t('settings.str.capsuleSlotsLabel'),
@@ -315,6 +341,51 @@ export const SettingsStructureTab = defineComponent({
       },
     });
 
+    const thoughtTranslateToggle = SegmentedControl({
+      ariaLabel: t('settings.str.thoughtTranslateToggle'),
+      modelValue: 'on',
+      options: getEnableToggleOptions(),
+      onUpdateModelValue: (val) => {
+        draftEnableThoughtTranslation = val !== 'off';
+        syncMountSectionMeta();
+        props.onLayoutChange?.();
+        void persistStructurePatch(mountSection, {
+          enableThoughtTranslation: draftEnableThoughtTranslation,
+        });
+      },
+    });
+
+    const thoughtTranslateModeToggle = SegmentedControl({
+      ariaLabel: t('settings.str.thoughtTranslateMode'),
+      modelValue: 'zh_only',
+      options: getThoughtModeOptions(),
+      onUpdateModelValue: (val) => {
+        draftThoughtTranslationMode = normalizeThoughtTranslationMode(val);
+        syncMountSectionMeta();
+        void persistStructurePatch(mountSection, {
+          thoughtTranslationMode: draftThoughtTranslationMode,
+        });
+      },
+    });
+
+    const thoughtTranslateModeRow = h('div', { className: 'settings-inline-row' }, [
+      thoughtTranslateModeLabelEl,
+      thoughtTranslateModeToggle.el,
+    ]);
+
+    const keepThinkingExpandedToggle = SegmentedControl({
+      ariaLabel: t('settings.str.keepThinkingExpanded'),
+      modelValue: 'on',
+      options: getEnableToggleOptions(),
+      onUpdateModelValue: (val) => {
+        draftKeepThinkingExpanded = val !== 'off';
+        syncMountSectionMeta();
+        void persistStructurePatch(mountSection, {
+          keepThinkingExpanded: draftKeepThinkingExpanded,
+        });
+      },
+    });
+
     const topbarSlotsList = EditableSlotList({
       items: draftTopbarSlots,
       options: getCapsuleMetricOptions(),
@@ -389,6 +460,9 @@ export const SettingsStructureTab = defineComponent({
         popoverWidthStepper.setProps({ modelValue: DEFAULT_CLIENT_POPOVER_WIDTH });
         draftEnableCliStatusLine = true;
         draftShowTopbarMulti = true;
+        draftEnableThoughtTranslation = true;
+        draftThoughtTranslationMode = 'zh_only';
+        draftKeepThinkingExpanded = true;
         draftTopbarSlots = [...DEFAULT_CLIENT_TOPBAR_SLOTS];
         syncMountSectionMeta();
         props.onLayoutChange?.();
@@ -401,6 +475,9 @@ export const SettingsStructureTab = defineComponent({
             popoverWidth: DEFAULT_CLIENT_POPOVER_WIDTH,
             enableCliStatusLine: true,
             showTopbarMultiSession: true,
+            enableThoughtTranslation: true,
+            thoughtTranslationMode: 'zh_only',
+            keepThinkingExpanded: true,
             topbarCapsuleSlots: [...DEFAULT_CLIENT_TOPBAR_SLOTS],
           },
           'settings.resetDone'
@@ -428,6 +505,15 @@ export const SettingsStructureTab = defineComponent({
         h('div', { className: 'settings-inline-row' }, [
           cliCapsuleLabelEl,
           cliCapsuleToggle.el,
+        ]),
+        h('div', { className: 'settings-inline-row' }, [
+          thoughtTranslateLabelEl,
+          thoughtTranslateToggle.el,
+        ]),
+        thoughtTranslateModeRow,
+        h('div', { className: 'settings-inline-row' }, [
+          keepThinkingExpandedLabelEl,
+          keepThinkingExpandedToggle.el,
         ]),
         h('div', { className: 'form-row' }, [capsuleSlotsLabelEl, topbarSlotsList.el]),
         afterglowPreviewRow,
@@ -468,6 +554,19 @@ export const SettingsStructureTab = defineComponent({
         modelValue: draftEnableCliStatusLine ? 'on' : 'off',
         options: getEnableToggleOptions(),
       });
+      thoughtTranslateToggle.setProps({
+        modelValue: draftEnableThoughtTranslation ? 'on' : 'off',
+        options: getEnableToggleOptions(),
+      });
+      thoughtTranslateModeToggle.setProps({
+        modelValue: draftThoughtTranslationMode,
+        options: getThoughtModeOptions(),
+      });
+      patchAttr(thoughtTranslateModeRow, 'hidden', !draftEnableThoughtTranslation);
+      keepThinkingExpandedToggle.setProps({
+        modelValue: draftKeepThinkingExpanded ? 'on' : 'off',
+        options: getEnableToggleOptions(),
+      });
       topbarSlotsList.refs.setProps({
         items: draftTopbarSlots,
         options: getCapsuleMetricOptions(),
@@ -482,6 +581,9 @@ export const SettingsStructureTab = defineComponent({
         draftPopoverWidth === DEFAULT_CLIENT_POPOVER_WIDTH &&
         draftEnableCliStatusLine === true &&
         draftShowTopbarMulti === true &&
+        draftEnableThoughtTranslation === true &&
+        draftThoughtTranslationMode === 'zh_only' &&
+        draftKeepThinkingExpanded === true &&
         isSameList(draftTopbarSlots, DEFAULT_CLIENT_TOPBAR_SLOTS);
       mountSection.refs.setResetDisabled(isDefault);
       refreshMountPreview();
@@ -1055,6 +1157,9 @@ export const SettingsStructureTab = defineComponent({
       draftPopoverWidth = normalizeClientPopoverWidth(settings.popoverWidth);
       draftEnableCliStatusLine = settings.enableCliStatusLine !== false;
       draftShowTopbarMulti = settings.showTopbarMultiSession !== false;
+      draftEnableThoughtTranslation = settings.enableThoughtTranslation !== false;
+      draftThoughtTranslationMode = normalizeThoughtTranslationMode(settings.thoughtTranslationMode);
+      draftKeepThinkingExpanded = settings.keepThinkingExpanded !== false;
       draftTopbarSlots = normalizeClientTopbarSlots(settings.topbarCapsuleSlots);
       draftHoverModules = normalizeClientHoverModules(settings.hoverModules);
       draftOverviewModules = normalizeClientOverviewModules(settings.overviewModules);
@@ -1088,6 +1193,9 @@ export const SettingsStructureTab = defineComponent({
       popoverWidthStepper.setProps({ ariaLabel: t('settings.str.popoverWidthLabel') });
       patchText(multiToggleLabelEl, t('settings.str.multiToggle'));
       patchText(cliCapsuleLabelEl, t('settings.str.cliCapsuleToggle'));
+      patchText(thoughtTranslateLabelEl, t('settings.str.thoughtTranslateToggle'));
+      patchText(thoughtTranslateModeLabelEl, t('settings.str.thoughtTranslateMode'));
+      patchText(keepThinkingExpandedLabelEl, t('settings.str.keepThinkingExpanded'));
       patchText(capsuleSlotsLabelEl, t('settings.str.capsuleSlotsLabel'));
 
       hoverSection.refs.setTitle(t('settings.str.hoverSection'));
