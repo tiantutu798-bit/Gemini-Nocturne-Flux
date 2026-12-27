@@ -6,7 +6,7 @@
   let U;
   const getD = () => (typeof document !== 'undefined' ? document : null), isF = (v) => typeof v === 'function', fx = (n) => +n.toFixed(4), clR = (v) => mx(.08, mn(.98, fx(v)));
 
-  const CONV_AURA_HEIGHT_RATIO = 0.32, START_MS = 1150, COMP_MS = 1400, IDLE_MS = 1200, DEC_MS = 1600, DEC_CLR_MS = 400;
+  const CONV_AURA_HEIGHT_RATIO = 0.24, START_MS = 1150, COMP_MS = 1400, IDLE_MS = 1200, DEC_MS = 1600, DEC_CLR_MS = 400;
   const ERR_MS = 900, LONG_TH_MS = 15000, LONG_C_MS = 1200, FOC_MS = 600, LIFT_MS = 720;
   const scaleConvReach = (r) => clR(r / CONV_AURA_HEIGHT_RATIO);
   const clamp01 = (v, fb = 1) => { const n = Number(v); return Number.isFinite(n) ? mx(0, mn(1, n)) : fb; };
@@ -98,7 +98,7 @@
     return out;
   }
 
-  const DA_V = [.7, .82, .94, .92, .98, .265, .298], DA_B = [.52, .63, .76, .86, .93, .23, .26], DA_S = [.34, .44, .58, .76, .84, .195, .222], DA_FL = [0, .64, 0, 0, .7, 0, .22];
+  const DA_V = [.56, .68, .78, .76, .84, .215, .242], DA_B = [.42, .52, .64, .68, .76, .185, .212], DA_S = [.28, .36, .48, .58, .66, .16, .184], DA_FL = [0, .64, 0, 0, .7, 0, .22];
   const gDa = (d, a) => (d ? (a === 'vivid' ? DA_V : a === 'balanced' ? DA_B : DA_S) : 0);
   const sm01 = (a, b, x) => { const t = clamp01((x - a) / (b - a), 0); return t * t * (3 - 2 * t); };
 
@@ -352,7 +352,7 @@
       host.setAttribute('data-ag-no-i18n', '');
       host.setAttribute('aria-hidden', 'true');
       host.setAttribute(PH_A, initPhase);
-      for (const p of 'top:auto|bottom:0|left:0|right:0|height:32%'.split('|')) { const [k, v] = p.split(':'); host.style.setProperty(k, v, 'important'); }
+      for (const p of 'top:auto|bottom:0|left:0|right:0|height:24%'.split('|')) { const [k, v] = p.split(':'); host.style.setProperty(k, v, 'important'); }
       const makeCanvas = (hidden) => {
         const cv = (getD() || docRef).createElement('canvas');
         cv.className = 'ag-cs-conv-glow';

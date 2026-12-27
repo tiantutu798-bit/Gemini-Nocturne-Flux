@@ -1,71 +1,45 @@
-// Nocturne Flux — Vision Pro 3D Parallax Bokeh Stardust Background Host
-// Replaces legacy ASCII character wave canvas with GPU-composited 3-layer spatial bokeh stardust.
+// Nocturne Flux — Amber Gold Satin Nebula Dust Background Host (方案 B · 琥珀金银河丝绒光带)
+// GPU-composited diagonal amber-gold satin nebula ribbon with deterministic fine stardust SVG & 3D parallax.
 (function (root) {
   'use strict';
   const M = Math, { max, min, abs } = M, G = root || (typeof globalThis !== 'undefined' ? globalThis : window);
   if (!G) return;
 
+  const SVG_NS = 'http://www.w3.org/2000/svg';
   const HA = 'data-has-browser-hole', DHA = 'data-has-drawer-browser-hole', PMA = 'data-ag-cs-perf-mode';
   const CA = 'data-ag-cs-conv-ripple', HHA = 'data-ag-cs-conv-ripple-host', LA = 'data-conv-level', WB = 'data-ag-cs-win-blur';
   const PP_OPEN = 'data-ag-pp-open', SL = 'data-ripple-sleep', TONE_A = 'data-nf-sd-tone';
   const SB = 'aside,[data-side-panel-body]', GCLS = 'ag-cs-brand-glow nf-sd-horizon-glow', GTID = 'onboarding-brand-glow';
-  const MAX_RINGS = 5, RING_MS = 980, SWELL_MS = 920, IDLE_MS = 1250;
-  const CONV_SCALE = { off: 0, subtle: 0.68, medium: 0.86, full: 1 };
+  const MAX_RINGS = 5, RING_MS = 960, SWELL_MS = 920, IDLE_MS = 1250;
+  const CONV_SCALE = { off: 0, subtle: 0.78, medium: 0.90, full: 1 };
 
-  // 确定性空间星尘粒子分布（远/中/近三层黄金散点，兼顾全屏通透感与中轴阅读区护眼）
-  // [left%, top%, sizePx, kind, durationS, delayS, txPx, tyPx]
-  const FAR_DOTS = [
-    [6, 14, 1.9, 'ice', 6.4, -1.2, 5, -6],
-    [14, 29, 2.2, 'ice', 7.2, -3.5, -4, 6],
-    [22, 11, 1.8, 'gold', 5.8, -0.7, 5, -4],
-    [31, 21, 1.7, 'ice', 8.1, -4.1, -5, -5],
-    [43, 13, 2.0, 'ice', 6.9, -2.3, 4, 5],
-    [56, 16, 1.8, 'gold', 7.6, -5.0, -4, -6],
-    [67, 10, 2.1, 'ice', 6.1, -1.8, 5, 5],
-    [77, 22, 2.2, 'ice', 8.4, -3.9, -5, -5],
-    [88, 13, 1.9, 'gold', 6.7, -0.5, 4, 6],
-    [94, 28, 1.8, 'ice', 7.4, -2.7, -6, -4],
-    [8, 46, 2.1, 'ice', 7.9, -4.6, 5, 5],
-    [19, 53, 1.7, 'gold', 6.3, -1.4, -4, -6],
-    [28, 39, 1.6, 'ice', 8.8, -5.3, 4, -4],
-    [71, 38, 1.7, 'ice', 7.5, -2.9, -5, 5],
-    [82, 47, 2.2, 'ice', 6.6, -0.9, 5, -5],
-    [92, 52, 2.0, 'gold', 8.2, -4.4, -4, 6],
-    [5, 71, 1.9, 'ice', 6.8, -2.1, 6, -5],
-    [15, 84, 2.3, 'ice', 7.7, -3.2, -5, -6],
-    [25, 73, 1.8, 'ice', 6.2, -0.4, 4, 5],
-    [37, 86, 1.9, 'gold', 8.5, -5.8, -4, -5],
-    [51, 79, 1.7, 'ice', 7.1, -1.9, 5, 4],
-    [63, 88, 2.1, 'ice', 6.5, -3.7, -5, -5],
-    [74, 72, 1.9, 'ice', 8.0, -2.4, 4, -6],
-    [85, 83, 2.2, 'ice', 6.9, -4.9, -5, 5],
-    [93, 74, 1.8, 'ice', 7.3, -1.1, 5, -4],
-    [48, 34, 1.6, 'ice', 9.1, -6.2, -3, 4],
-  ];
-
-  const MID_DOTS = [
-    [11, 24, 5.2, 'mid-b', 5.6, -1.3, 8, -9],
-    [25, 44, 4.6, 'mid-g', 6.4, -3.8, -7, 8],
-    [17, 66, 5.0, 'mid-b', 5.9, -2.2, 8, 7],
-    [34, 18, 4.4, 'mid-b', 6.8, -4.5, -7, -8],
-    [64, 21, 4.8, 'mid-g', 6.1, -0.9, 7, 8],
-    [79, 31, 5.4, 'mid-b', 5.7, -2.9, -8, -7],
-    [88, 44, 4.8, 'mid-b', 6.9, -4.1, 7, -8],
-    [74, 62, 5.2, 'mid-g', 6.2, -1.7, -8, 8],
-    [86, 76, 4.6, 'mid-b', 5.8, -3.4, 8, -7],
-    [29, 82, 4.8, 'mid-b', 6.6, -5.1, -6, -8],
-    [58, 76, 4.5, 'mid-b', 7.1, -2.6, 7, 7],
-    [9, 58, 4.4, 'mid-g', 6.3, -0.6, -7, -6],
-  ];
-
-  const NEAR_DOTS = [
-    [9, 18, 52, 'bokeh-b', 7.8, -1.6, 13, -12],
-    [82, 16, 44, 'bokeh-g', 8.6, -4.2, -12, 11],
-    [14, 66, 38, 'bokeh-v', 8.1, -2.8, 11, 12],
-    [76, 52, 56, 'bokeh-b', 9.0, -5.4, -14, -10],
-    [32, 80, 34, 'bokeh-g', 7.4, -0.9, 10, -11],
-    [87, 78, 32, 'bokeh-b', 8.3, -3.5, -11, -9],
-  ];
+  // 确定性伪随机生成器，沿斜向银河丝绒光带生成 96 颗针尖级琥珀金×星银微尘（彻底零硬圆球与模糊坨）
+  function buildNebulaDustSpecs() {
+    let seed = 20261227;
+    const rand = () => {
+      seed = (seed + 0x6D2B79F5) | 0;
+      let t = M.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + M.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    const specs = [];
+    for (let i = 0; i < 96; i++) {
+      const t = rand();
+      // 高斯感集中分布：中心星带较细密，向两侧深空自然渐隐消散
+      const spread = (rand() + rand() - 1) * 145;
+      const x = +(t * 1160 + 20).toFixed(1);
+      const y = +(118 + t * 324 + spread).toFixed(1);
+      if (y < 12 || y > 588) continue;
+      const distNorm = min(1, abs(spread) / 145);
+      const r = +(0.62 + (1 - distNorm) * 0.92 * rand()).toFixed(2);
+      const kind = rand() < 0.74 ? 'gold' : 'ice';
+      const op = +((1 - distNorm * 0.62) * (0.28 + rand() * 0.62)).toFixed(2);
+      const halo = i % 11 === 0 && distNorm < 0.55 ? +(r * 3.1).toFixed(1) : 0;
+      specs.push([x, y, r, kind, op, (i % 3) + 1, halo]);
+    }
+    return specs;
+  }
+  const NEBULA_DUST = buildNebulaDustSpecs();
 
   const isF = (v) => typeof v === 'function', isFin = Number.isFinite;
   const ga = (e, k) => e?.getAttribute?.(k), ra = (e, k) => { if (e?.hasAttribute?.(k)) e.removeAttribute(k); };
@@ -162,13 +136,11 @@
     }
 
     const ambScale = () => pAmb(isF(getAmbientIntensity) ? getAmbientIntensity() : gH('data-ag-cs-ambient'));
+    // 默认即高定琥珀金（amber），同时尊重用户显式切换的 mono / cobalt / iris
     function specTone() {
-      const dark = safeDark();
       const t = (isF(getAccentTone) ? getAccentTone() : null) || gH('data-ag-cs-accent') || 'follow';
-      if (t === 'mono' || t === 'cobalt' || t === 'iris' || t === 'amber' || t === 'neon') return t;
-      const pal = gH('data-ag-cs-palette') || 'obsidian';
-      if (pal === 'warm' || pal === 'claude' || (!dark && pal === 'obsidian' && gH('data-ag-cs-light-preset') === 'alabaster')) return 'warm';
-      return dark && gH('data-ag-cs-dark-aura-style') === 'neon' ? 'neon' : 'default';
+      if (t === 'mono' || t === 'cobalt' || t === 'iris') return t;
+      return 'amber';
     }
 
     const bindR = (el, m, add) => {
@@ -213,20 +185,35 @@
       return el;
     }
 
-    function populateDots(d, layerEl, specs) {
-      for (const [lx, ty, sz, kind, dur, del, dx, dy] of specs) {
-        const dot = mkEl(d, 'span', `nf-sd-dot nf-sd-${kind}`);
-        const s = dot.style;
-        s.left = `${lx}%`;
-        s.top = `${ty}%`;
-        s.width = `${sz}px`;
-        s.height = `${sz}px`;
-        s.setProperty?.('--nf-d', `${dur}s`);
-        s.setProperty?.('--nf-dl', `${del}s`);
-        s.setProperty?.('--nf-tx', `${dx}px`);
-        s.setProperty?.('--nf-ty', `${dy}px`);
-        layerEl.appendChild(dot);
+    function mkSvg(d, tag, attrs) {
+      const el = isF(d.createElementNS) ? d.createElementNS(SVG_NS, tag) : d.createElement(tag);
+      for (const [k, v] of Object.entries(attrs)) {
+        if (k === 'class') { el.setAttribute?.('class', String(v)); if (typeof el.className === 'string') el.className = String(v); }
+        else el.setAttribute?.(k, String(v));
       }
+      return el;
+    }
+
+    function buildDustSvg(d) {
+      const svg = mkSvg(d, 'svg', {
+        class: 'nf-sd-dust-svg',
+        viewBox: '0 0 1200 600',
+        preserveAspectRatio: 'xMidYMid slice',
+        'aria-hidden': 'true',
+      });
+      for (const [x, y, r, kind, op, grp, halo] of NEBULA_DUST) {
+        if (halo > 0) {
+          svg.appendChild(mkSvg(d, 'circle', {
+            class: `nf-sd-halo nf-sd-halo-${kind} nf-sd-tw-${grp}`,
+            cx: x, cy: y, r: halo, opacity: +(op * 0.34).toFixed(2),
+          }));
+        }
+        svg.appendChild(mkSvg(d, 'circle', {
+          class: `nf-sd-star nf-sd-star-${kind} nf-sd-tw-${grp}`,
+          cx: x, cy: y, r, opacity: op,
+        }));
+      }
+      return svg;
     }
 
     function syncRipple() {
@@ -254,9 +241,9 @@
       const host = mkEl(d, 'div', 'ag-cs-ripple-host');
       safeSa(host, 'data-ripple-mode', mode);
       safeSa(host, LA, lv);
-      safeSa(host, 'data-nf-bg', 'stardust-bokeh');
+      safeSa(host, 'data-nf-bg', 'amber-satin-nebula');
 
-      let stage = null, glowEl = null, farEl = null, midEl = null, nearEl = null, ringsEl = null;
+      let stage = null, glowEl = null, ribbonLayer = null, dustLayer = null, ringsEl = null;
       let rafId = 0, swellT = 0, wb = false, slp = false, cRect = null, cRectAt = 0;
       let tx = 0, ty = 0, cx = 0, cy = 0, lastMoveAt = 0;
       const ringTimers = new Set();
@@ -264,7 +251,7 @@
       const st = {
         mode, convLevel: lv, _f: wf, _g: wg, root: tr, host,
         stage: null, glowEl: null, sleeping: false, parked: false,
-        kind: 'vision-pro-stardust-bokeh',
+        kind: 'amber-satin-nebula',
       };
 
       const dead = () => safeDestroyed() || st.parked;
@@ -277,7 +264,7 @@
 
       function applyVisualTokens() {
         const amb = ambScale();
-        const lvScale = isC() ? (CONV_SCALE[st.convLevel] ?? 0.68) : 1;
+        const lvScale = isC() ? (CONV_SCALE[st.convLevel] ?? 0.78) : 1;
         const tone = specTone();
         safeSa(host, TONE_A, tone);
         safeSa(host, 'data-nf-sd-dark', safeDark() ? '1' : '0');
@@ -287,10 +274,9 @@
       }
 
       function applyParallax() {
-        const px = isC() ? 0.65 : 1;
-        if (farEl?.style) farEl.style.transform = `translate3d(${(cx * 7 * px).toFixed(2)}px,${(cy * 5.5 * px).toFixed(2)}px,0)`;
-        if (midEl?.style) midEl.style.transform = `translate3d(${(cx * 16 * px).toFixed(2)}px,${(cy * 12 * px).toFixed(2)}px,0)`;
-        if (nearEl?.style) nearEl.style.transform = `translate3d(${(cx * 28 * px).toFixed(2)}px,${(cy * 20 * px).toFixed(2)}px,0)`;
+        const px = isC() ? 0.72 : 1;
+        if (ribbonLayer?.style) ribbonLayer.style.transform = `translate3d(${(cx * 11 * px).toFixed(2)}px,${(cy * 8 * px).toFixed(2)}px,0)`;
+        if (dustLayer?.style) dustLayer.style.transform = `translate3d(${(cx * 18 * px).toFixed(2)}px,${(cy * 13 * px).toFixed(2)}px,0)`;
       }
 
       function stopLoop() {
@@ -355,20 +341,23 @@
 
       function buildStage() {
         const sg = mkEl(d, 'div', 'nf-stardust-stage');
-        const ambBg = mkEl(d, 'div', 'nf-sd-ambient');
-        const fL = mkEl(d, 'div', 'nf-sd-layer nf-sd-layer-far');
-        const mL = mkEl(d, 'div', 'nf-sd-layer nf-sd-layer-mid');
-        const nL = mkEl(d, 'div', 'nf-sd-layer nf-sd-layer-near');
-        const rL = mkEl(d, 'div', 'nf-sd-rings');
-        populateDots(d, fL, FAR_DOTS);
-        populateDots(d, mL, MID_DOTS);
-        populateDots(d, nL, NEAR_DOTS);
-        sg.appendChild(ambBg);
-        sg.appendChild(fL);
-        sg.appendChild(mL);
-        sg.appendChild(nL);
+        const rL = mkEl(d, 'div', 'nf-sd-layer nf-sd-ribbon-layer');
+        const satin = mkEl(d, 'div', 'nf-sd-satin-glow');
+        const sheen = mkEl(d, 'div', 'nf-sd-satin-sheen');
+        rL.appendChild(satin);
+        rL.appendChild(sheen);
+
+        const dL = mkEl(d, 'div', 'nf-sd-layer nf-sd-dust-layer');
+        dL.appendChild(buildDustSvg(d));
+
+        const calm = mkEl(d, 'div', 'nf-sd-calm-mask');
+        const rings = mkEl(d, 'div', 'nf-sd-rings');
+
         sg.appendChild(rL);
-        farEl = fL; midEl = mL; nearEl = nL; ringsEl = rL;
+        sg.appendChild(dL);
+        sg.appendChild(calm);
+        sg.appendChild(rings);
+        ribbonLayer = rL; dustLayer = dL; ringsEl = rings;
         return sg;
       }
 
@@ -378,7 +367,7 @@
         if (!needF) {
           stopLoop(); clearRings();
           stage?.remove?.();
-          stage = st.stage = farEl = midEl = nearEl = ringsEl = null;
+          stage = st.stage = ribbonLayer = dustLayer = ringsEl = null;
           cRect = null;
         } else if (!stage) {
           stage = st.stage = buildStage();

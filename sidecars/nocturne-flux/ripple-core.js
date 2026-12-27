@@ -1599,8 +1599,8 @@ highp vec3 blueLoop(highp float x){
   return t<1.?lmix(ZENITH_BLUE,i,f):t<2.?lmix(i,SKY_BLUE,f):t<3.?lmix(SKY_BLUE,c,f):lmix(c,ZENITH_BLUE,f);
 }
 highp vec3 prismLoop(highp float x){
-  highp float t=fract(x)*6.,f=sf(t);highp vec3 cr=vec3(.808,.345,.424),ir=vec3(.494,.408,.831),sk=vec3(.29,.643,.847),em=vec3(.176,.604,.51);
-  return t<1.?lmix(PRISM_COBALT,PRISM_IRIS,f):t<2.?lmix(PRISM_IRIS,cr,f):t<3.?lmix(cr,ir,f):t<4.?lmix(ir,sk,f):t<5.?lmix(sk,em,f):lmix(em,PRISM_COBALT,f);
+  highp float t=fract(x)*6.,f=sf(t);highp vec3 gold=vec3(.96,.78,.42),ir=vec3(.56,.44,.86),sk=vec3(.30,.64,.96),am=vec3(.92,.64,.28);
+  return t<1.?lmix(PRISM_COBALT,ir,f):t<2.?lmix(ir,gold,f):t<3.?lmix(gold,am,f):t<4.?lmix(am,ir,f):t<5.?lmix(ir,sk,f):lmix(sk,PRISM_COBALT,f);
 }
 highp vec3 neonLoop(highp float x){return q4(x,vec3(.15,.75,.92),vec3(.23,.48,.96),PRISM_IRIS,vec3(.79,.34,.72));}
 highp vec3 warmLoop(highp float x){return q4(x,vec3(.86,.41,.25),vec3(.95,.62,.25),vec3(.96,.76,.39),vec3(.71,.33,.24));}
@@ -1723,14 +1723,13 @@ void main() {
   float gr = hash(px + fract(t * 7.) * 91.) - .5, a, da;
   vec3 c, dc;
   if (cv) {
-    highp vec3 fl = base * base * (1.18 + .24 * ss(-.22, .26, jut) * ss(.06, .38, fd) * (1. - .14 * ss(.76, .99, fd)) * (.45 + .55 * fc))
-      * (1. + .24 * hot * (.5 + .5 * fc)) * mix(.94, 1.18, cl(uIntensity));
-    fl /= (1. + .26 * fl);
+    highp vec3 fl = base * base * (1.12 + .20 * ss(-.22, .26, jut) * ss(.06, .38, fd) * (1. - .14 * ss(.76, .99, fd)) * (.45 + .55 * fc))
+      * (1. + .18 * hot * (.5 + .5 * fc)) * mix(.90, 1.12, cl(uIntensity));
+    fl /= (1. + .28 * fl);
     c = cl3(sqrt(max(fl, vec3(0.))) + gr * .015);
-    dc = cl3(sqrt(max(fl * 1.72 + vec3(.048), vec3(0.))));
-    if (dPM > 1e-4) dc = mix(dc, cl3(dPT * 1.24 + .1), dPM * .74);
-    a = clamp(fd * .7 * mix(.78, 1.18, cl(uIntensity)) * uPresence, 0., .86);
-    da = clamp(dA * sqrt(a) * .74, 0., .7);
+    dc = c;
+    a = clamp(fd * .56 * mix(.76, 1.08, cl(uIntensity)) * uPresence, 0., .72);
+    da = 0.;
   } else if (dk) {
     vec3 fill = base * (1. + .28 * hot) * mix(.92, 1.24, uIntensity);
     c = fill + gr * .024;

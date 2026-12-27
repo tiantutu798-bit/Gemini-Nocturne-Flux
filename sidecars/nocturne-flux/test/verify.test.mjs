@@ -487,23 +487,31 @@ test('15. 输入框/模型弹窗单道暖金亮丝、苹果同心圆角、选中
   assert.ok(css.includes('border-radius:14px!important'), 'effort slider card missing 14px rounded glass style');
 });
 
-test('16. Vision Pro 空间景深微尘背景替换字符点阵（无字母、三层视差、点击波纹、休眠与清理）', () => {
+test('16. 底部极光 66% 纯柔雾收敛 + 方案 B 琥珀金银河丝绒光带（无斜点网、无字母、针尖微尘、视差与休眠）', () => {
   const hostSrc = fs.readFileSync(path.join(ROOT, 'home-ripple-host.js'), 'utf8');
+  const coreSrc = fs.readFileSync(path.join(ROOT, 'ripple-core.js'), 'utf8');
+  const auraSrc = fs.readFileSync(path.join(ROOT, 'conv-aura.js'), 'utf8');
   const css = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
   const panelSrc = fs.readFileSync(path.join(ROOT, 'src/runtime/flux-settings-panel.js'), 'utf8');
 
-  assert.ok(!hostSrc.includes('createGlyphField'), 'home-ripple-host must no longer invoke ASCII createGlyphField');
-  assert.ok(!hostSrc.includes('ag-cs-ripple-canvas'), 'home-ripple-host must no longer mount ASCII character canvas');
-  assert.ok(hostSrc.includes('nf-stardust-stage') && hostSrc.includes('nf-sd-layer-near'), 'missing 3-layer spatial bokeh stardust DOM');
-  assert.ok(css.includes('.nf-stardust-stage') && css.includes('.nf-sd-bokeh-b') && css.includes('.nf-sd-click-ring') && css.includes('@keyframes nf-sd-float'), 'style.css missing spatial bokeh stardust rules');
-  assert.ok(panelSrc.includes('首页空间景深微尘') && panelSrc.includes('对话页空间景深微尘'), 'settings panel missing updated stardust labels');
+  // 底部极光 66% 纯柔雾验证
+  assert.ok(coreSrc.includes('da = 0.;'), 'conv aura shader must disable harsh halftone dot-matrix mesh');
+  assert.ok(auraSrc.includes('CONV_AURA_HEIGHT_RATIO = 0.24') && auraSrc.includes('height:24%'), 'conv aura height should converge to 24%');
+  assert.ok(css.includes('.ag-cs-conv-aura-host{position:absolute;inset:auto 0 0;height:24%;z-index:0;overflow:hidden;pointer-events:none;opacity:.66;'), 'conv aura host must use 66% soft-mist opacity and 24% height');
 
-  // 校验打包后的核心样式切片确实包含空间景深微尘，确保首页与对话页立即可见
+  // 琥珀金银河丝绒光带源码与样式验证
+  assert.ok(!hostSrc.includes('createGlyphField'), 'home-ripple-host must not invoke ASCII createGlyphField');
+  assert.ok(!hostSrc.includes('ag-cs-ripple-canvas'), 'home-ripple-host must not mount ASCII character canvas');
+  assert.ok(hostSrc.includes('amber-satin-nebula') && hostSrc.includes('nf-sd-satin-glow') && hostSrc.includes('nf-sd-dust-svg'), 'missing amber satin nebula ribbon & fine dust SVG');
+  assert.ok(css.includes('.nf-sd-satin-glow') && css.includes('.nf-sd-satin-sheen') && css.includes('.nf-sd-star-gold') && css.includes('@keyframes nf-sd-satin-drift'), 'style.css missing amber satin nebula rules');
+  assert.ok(panelSrc.includes('首页银河丝绒光带') && panelSrc.includes('对话页银河丝绒光带'), 'settings panel missing updated satin nebula labels');
+
+  // 校验打包后的核心样式切片确实包含银河丝绒光带与动画
   const cssPack = require(path.join(ROOT, 'src/compiler/css-pack.cjs'));
   const buckets = cssPack.splitCssIntoBuckets(cssPack.flattenNestedCss(css));
-  assert.ok(buckets.core.includes('.nf-stardust-stage') && buckets.core.includes('nf-sd-float'), 'core CSS bucket must include spatial stardust stage & keyframes');
+  assert.ok(buckets.core.includes('.nf-sd-satin-glow') && buckets.core.includes('nf-sd-satin-drift') && buckets.core.includes('.ag-cs-conv-aura-host'), 'core CSS bucket must include satin nebula & soft-mist conv aura');
 
-  // 轻量 DOM 沙箱实测首页/对话页切换、三层视差、点击波纹、流式休眠与卸载清理
+  // 轻量 DOM 沙箱实测首页/对话页切换、琥珀金默认色相、针尖星尘 SVG、双层 3D 视差、暖金波纹、流式休眠与清理
   const origDoc = global.document;
   const origWin = global.window;
   const origRaf = global.requestAnimationFrame;
@@ -565,7 +573,7 @@ test('16. Vision Pro 空间景深微尘背景替换字符点阵（无字母、�
         if (sel === '[data-main-content-body]') return this.hasAttribute('data-main-content-body');
         if (sel === '[data-testid="conversation-view"]') return this.getAttribute('data-testid') === 'conversation-view';
         if (sel.startsWith('.')) return this.className.split(/\s+/).includes(sel.slice(1));
-        return false;
+        return this.tagName === sel.toUpperCase();
       },
       closest(sel) {
         const parts = sel.split(',').map((s) => s.trim()).filter(Boolean);
@@ -605,6 +613,7 @@ test('16. Vision Pro 空间景深微尘背景替换字符点阵（无字母、�
     body: bodyEl,
     hidden: false,
     createElement: (tag) => mkNode(tag),
+    createElementNS: (_ns, tag) => mkNode(tag),
     querySelector: (sel) => htmlEl.querySelector(sel),
     querySelectorAll: (sel) => htmlEl.querySelectorAll(sel),
     addEventListener: () => {},
@@ -637,32 +646,34 @@ test('16. Vision Pro 空间景深微尘背景替换字符点阵（无字母、�
   });
 
   try {
-    // 1) 首页挂载：必须包含底部柔光 + 三层空间星尘微点（零 canvas），且含 26+12+6=44 颗粒子
+    // 1) 首页挂载：默认即琥珀金（amber）银河丝绒光带 + 矢量针尖星尘（零 canvas）
     ctl.sync();
     const m = ctl.getMount();
     assert.ok(m && m.host && m.stage && m.glowEl, 'home mount must create host, stage, and horizon glow');
-    assert.equal(m.host.querySelectorAll('.nf-sd-layer-far').length, 1);
-    assert.equal(m.host.querySelectorAll('.nf-sd-layer-mid').length, 1);
-    assert.equal(m.host.querySelectorAll('.nf-sd-layer-near').length, 1);
-    assert.equal(m.host.querySelectorAll('.nf-sd-dot').length, 44, 'expected 26 far + 12 mid + 6 near stardust dots');
+    assert.equal(m.host.getAttribute('data-nf-bg'), 'amber-satin-nebula');
+    assert.equal(m.host.getAttribute('data-nf-sd-tone'), 'amber', 'default nebula tone must be amber gold');
+    assert.equal(m.host.querySelectorAll('.nf-sd-satin-glow').length, 1);
+    assert.equal(m.host.querySelectorAll('.nf-sd-satin-sheen').length, 1);
+    const stars = m.host.querySelectorAll('.nf-sd-star');
+    assert.ok(stars.length >= 75, `expected >=75 fine needle stars along nebula ribbon, got ${stars.length}`);
+    assert.ok(stars.every((s) => Number(s.getAttribute('r')) <= 1.65), 'all stars must stay needle-fine (r <= 1.65px)');
     assert.equal(m.host.querySelectorAll('canvas').length, 0, 'must not render any canvas element');
 
-    // 2) 鼠标移动产生 3D 分层视差（近景位移 > 中景 > 远景）
+    // 2) 鼠标移动产生双层 3D 视差（星尘微粒层 18px > 丝绒光带层 11px）
     const onMove = homeEl._listeners.get('pointermove');
     assert.equal(typeof onMove, 'function');
     onMove({ clientX: 1200, clientY: 800, target: homeEl });
-    const farTf = m.host.querySelector('.nf-sd-layer-far').style.transform;
-    const midTf = m.host.querySelector('.nf-sd-layer-mid').style.transform;
-    const nearTf = m.host.querySelector('.nf-sd-layer-near').style.transform;
-    assert.ok(farTf.includes('7.00px') && midTf.includes('16.00px') && nearTf.includes('28.00px'), `unexpected 3D parallax transforms: ${farTf} / ${midTf} / ${nearTf}`);
+    const ribTf = m.host.querySelector('.nf-sd-ribbon-layer').style.transform;
+    const dustTf = m.host.querySelector('.nf-sd-dust-layer').style.transform;
+    assert.ok(ribTf.includes('11.00px') && dustTf.includes('18.00px'), `unexpected 3D parallax transforms: ${ribTf} / ${dustTf}`);
 
-    // 3) 左键点击空白区绽放星尘波纹并触发首页吉祥物回调
+    // 3) 左键点击空白区绽放琥珀金星尘波纹并触发首页吉祥物回调
     const onPress = homeEl._listeners.get('pointerdown');
     onPress({ button: 0, clientX: 600, clientY: 400, target: homeEl });
-    assert.equal(m.host.querySelectorAll('.nf-sd-click-ring').length, 1, 'click must spawn stardust ripple ring');
+    assert.equal(m.host.querySelectorAll('.nf-sd-click-ring').length, 1, 'click must spawn amber ripple ring');
     assert.equal(mascotPresses, 1, 'home click must still notify mascot callback');
 
-    // 4) 切入对话页：自动切换为 conv 模式、写入 data-ag-cs-conv-ripple 与 conv 浓度，流式生成时自动休眠
+    // 4) 切入对话页：自动切换 conv 模式、默认微光 0.78、流式生成时自动休眠
     homeEl.remove();
     const mainBody = mkNode('div', { 'data-main-content-body': '1' });
     const convView = mkNode('div', { 'data-testid': 'conversation-view' });
@@ -672,15 +683,15 @@ test('16. Vision Pro 空间景深微尘背景替换字符点阵（无字母、�
     assert.equal(m.mode, 'conv');
     assert.equal(htmlEl.getAttribute('data-ag-cs-conv-ripple'), '1');
     assert.equal(mainBody.getAttribute('data-ag-cs-conv-ripple-host'), '1');
-    assert.equal(m.host.style.getPropertyValue('--nf-sd-lv'), '0.68');
+    assert.equal(m.host.style.getPropertyValue('--nf-sd-lv'), '0.78');
     assert.equal(m.glowEl, null, 'conv mode must hide home horizon glow');
 
     convRunning = true;
     ctl.sync();
-    assert.equal(m.host.getAttribute('data-ripple-sleep'), '1', 'streaming conversation must pause stardust animations');
+    assert.equal(m.host.getAttribute('data-ripple-sleep'), '1', 'streaming conversation must pause nebula animations');
     convRunning = false;
     ctl.sync();
-    assert.equal(m.host.hasAttribute('data-ripple-sleep'), false, 'ending stream must resume stardust animations');
+    assert.equal(m.host.hasAttribute('data-ripple-sleep'), false, 'ending stream must resume nebula animations');
 
     // 5) 卸载清理：DOM 与状态属性彻底清除
     ctl.unmount();
