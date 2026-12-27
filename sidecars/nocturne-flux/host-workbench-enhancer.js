@@ -32,7 +32,20 @@
   const S_NT = '[data-testid="conversation-navigator-turn"]';
   const S_NG = '[data-testid="conversation-navigator-group"]';
   const S_TRIG = '.ag-cs-nav-outline-trigger';
+  const S_SBR = '[data-testid="conversation-row-sidebar"]';
   const A_OVC = 'data-ag-ov-sec-closing';
+  const A_NF_ROW = 'data-nf-row-state';
+  const A_NF_TIME_HIDE = 'data-nf-time-hidden';
+  const NF_DONE_DOT_CLS = 'nf-task-done-dot';
+  const NF_UNREAD_STORE_KEY = 'nf_sidebar_task_unread_v1';
+  const NF_RUN_DEBOUNCE_MS = 550;
+  const NF_FLASH_MS = 760;
+  const NF_READOUT_MS = 380;
+  const NF_STOP_TID_RE = /(?:^|[^a-z])(?:stop|cancel|abort)(?:[^a-z]|$)/i;
+  const NF_STOP_CAMEL_RE = /(?:^|[^a-zA-Z])(?:stop|cancel|abort)(?=[A-Z])|(?:Stop|Cancel|Abort)(?:[A-Z0-9_-]|$)/;
+  const NF_STOP_LBL_RE = /(?:^|\b)(?:stop|cancel|abort)(?:\b|$)|停止|取消|中止/i;
+  const NF_NON_STOP_RE = /取消置顶|取消固定|取消收藏|unpin|\b(?:pin|menu|more|options|delete|trash|archive|rename|close|dismiss)\b|置顶|固定|更多|菜单|选项|删除|归档|重命名/i;
+  const NF_TIME_TXT_RE = /^(?:刚刚|片刻前|刚才|今天|昨天|前天|\d+\s*(?:秒|分钟|分|小时|时|天|周|个月|月|年)前?|just\s+now|now|today|yesterday|\d+\s*(?:s|sec|secs|m|min|mins|h|hr|hrs|d|w|mo|y)(?:\s*ago)?)$/i;
 
   const UI_RAW = {
     'zh-CN': '折叠|展开|行|提问导航| 轮|收起步骤|已收起 | 项|已是最简|过滤本会话提问...|无匹配提问|章节|',
@@ -1215,6 +1228,346 @@ function syncSubagentRunningAmbient(force = false, scanScopes = null) {
     }
   });
 }
+
+// ── 侧栏任务液态玻璃呼吸灯与完成未读状态机 (Apple Liquid Glass) ────────
+const taskRunningMap = new Map(); // rowKey -> lastSeenRunningMs
+const taskUnreadMap = new Map();  // rowKey -> { at, requireClick }
+const taskFlashMap = new Map();   // rowKey -> expiresAtMs
+const taskReadOutMap = new WeakMap(); // row -> timerId
+let taskGlowExpiryTimer = 0;
+
+(function hydrateTaskUnreadStore() {
+  try {
+    const raw = win?.sessionStorage?.getItem?.(NF_UNREAD_STORE_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return;
+    const now = Date.now();
+    for (const item of parsed) {
+      if (!item || typeof item.k !== 'string' || !item.k) continue;
+      const at = Number(item.at || 0);
+      if (at > 0 && now - at > 12 * 3600_000) continue;
+      taskUnreadMap.set(item.k, { at: at || now, requireClick: Boolean(item.rc) });
+    }
+  } catch {}
+})();
+
+function persistTaskUnreadStore() {
+  try {
+    if (!win?.sessionStorage?.setItem) return;
+    if (!taskUnreadMap.size) {
+      win.sessionStorage.removeItem?.(NF_UNREAD_STORE_KEY);
+      return;
+    }
+    const list = [];
+    for (const [k, v] of taskUnreadMap) {
+      list.push({ k, at: v.at, rc: v.requireClick ? 1 : 0 });
+    }
+    win.sessionStorage.setItem(NF_UNREAD_STORE_KEY, JSON.stringify(list.slice(-64)));
+  } catch {}
+}
+
+function isTaskGlowEnabled() {
+  const mode = (getConfig() || {}).sidebarTaskGlow;
+  return mode !== 'off' && ga(doc?.documentElement, 'data-ag-cs-task-glow') !== 'off';
+}
+
+function isSidebarRowStopBtn(btn) {
+  if (!btn || btn.hidden === true || ga(btn, 'aria-hidden') === 'true' || ga(btn, 'aria-haspopup') || ga(btn, 'role') === 'checkbox') return false;
+  const tid = String(ga(btn, 'data-testid') || '').trim();
+  const lbl = String(ga(btn, 'aria-label') || ga(btn, 'title') || '').trim();
+  if (NF_NON_STOP_RE.test(`${tid} ${lbl}`)) return false;
+  return Boolean(
+    (tid && (NF_STOP_TID_RE.test(tid) || NF_STOP_CAMEL_RE.test(tid))) ||
+    (lbl && NF_STOP_LBL_RE.test(lbl)) ||
+    qs(btn, '.lucide-square,.lucide-circle-stop')
+  );
+}
+
+function isSidebarRowDomRunning(row) {
+  if (!row || row.isConnected === false) return false;
+  if (qs(row, '[data-testid="status-loading-spinner"],[data-testid="status-task-running"]')) return true;
+  for (const btn of qa(row, 'button,[role="button"]')) {
+    if (isSidebarRowStopBtn(btn)) return true;
+  }
+  return false;
+}
+
+function isSidebarRowSelected(row) {
+  if (!row) return false;
+  return ga(row, 'data-selected') === 'true' || ga(row, 'aria-current') === 'page' || ga(row, 'aria-selected') === 'true';
+}
+
+function resolveSidebarRowTaskKey(row) {
+  if (!row) return '';
+  const direct = String(
+    ga(row, 'data-cascade-id') ||
+    ga(row, 'data-conversation-id') ||
+    ga(qs(row, 'a[href]'), 'href') ||
+    ''
+  ).trim();
+  if (direct) return `id:${direct}`;
+
+  try {
+    for (let d = 0, f = readReactFiber(row); d < 8 && f; d++, f = f.return) {
+      const p = f.memoizedProps;
+      if (p && typeof p === 'object') {
+        const cand =
+          p.cascadeId ||
+          p.conversationId ||
+          p.conversation?.cascadeId ||
+          p.conversation?.id ||
+          p.item?.cascadeId ||
+          p.item?.id ||
+          p.summary?.cascadeId;
+        if (typeof cand === 'string' && cand.trim().length >= 6) return `fb:${cand.trim()}`;
+      }
+      if (typeof f.key === 'string' && /^[0-9a-f-]{16,}$/i.test(f.key.trim())) {
+        return `fk:${f.key.trim()}`;
+      }
+    }
+  } catch {}
+
+  const titleEl = qs(row, '.truncate') || row;
+  const titleTxt = String(titleEl.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+  if (!titleTxt) return '';
+  let scopePrefix = '';
+  try {
+    let cur = row.parentElement;
+    for (let i = 0; i < 6 && cur && cur !== doc.body; i++, cur = cur.parentElement) {
+      const hdr = qs(cur, 'button[data-testid="project-header"],[data-testid="section-header"],[data-testid="pinned-section-header"]');
+      if (hdr && !hdr.contains(row)) {
+        scopePrefix = String(hdr.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 32);
+        break;
+      }
+    }
+  } catch {}
+  return `tx:${scopePrefix}::${titleTxt}`;
+}
+
+function findRowTimeLeaf(row) {
+  if (!row) return null;
+  const titleEl = qs(row, '.truncate');
+  const leaves = qa(row, 'time, span, div, p');
+  let bestFallback = null;
+  for (let i = leaves.length - 1; i >= 0; i--) {
+    const el = leaves[i];
+    if (!el || el === titleEl || el.classList?.contains(NF_DONE_DOT_CLS)) continue;
+    if (titleEl && (titleEl.contains(el) || el.contains(titleEl))) continue;
+    if (el.closest?.('button,[role="button"],[data-testid="status-loading-spinner"]')) continue;
+    if (el.querySelector?.('svg,button,[role="button"],[data-testid="status-loading-spinner"],.' + NF_DONE_DOT_CLS)) continue;
+    const txt = String(el.textContent || '').replace(/\s+/g, ' ').trim();
+    if (!txt || txt.length > 18) continue;
+    if (NF_TIME_TXT_RE.test(txt)) return el;
+    if (!bestFallback && txt.length <= 10 && el.children.length === 0) bestFallback = el;
+  }
+  return bestFallback;
+}
+
+function syncRowDoneDot(row, show) {
+  if (!row || row.isConnected === false) return;
+  const existingDots = qa(row, '.' + NF_DONE_DOT_CLS);
+  if (!show) {
+    for (const d of existingDots) d.remove();
+    for (const t of qa(row, `[${A_NF_TIME_HIDE}]`)) ra(t, A_NF_TIME_HIDE);
+    return;
+  }
+
+  let dot = existingDots[0] || null;
+  for (let i = 1; i < existingDots.length; i++) existingDots[i].remove();
+  if (!dot && doc?.createElement) {
+    dot = markNoTr(doc.createElement('span'));
+    dot.className = NF_DONE_DOT_CLS;
+    sa(dot, 'data-ag-owned', '1');
+    sa(dot, 'aria-hidden', 'true');
+  }
+  if (!dot) return;
+
+  const timeEl = findRowTimeLeaf(row);
+  if (timeEl) {
+    setA(timeEl, A_NF_TIME_HIDE, '1');
+    const host = timeEl.parentElement || row;
+    if (dot.parentElement !== host || dot.nextSibling !== null) host.appendChild(dot);
+    return;
+  }
+
+  for (const t of qa(row, `[${A_NF_TIME_HIDE}]`)) ra(t, A_NF_TIME_HIDE);
+  const titleEl = qs(row, '.truncate');
+  let rightHost = row;
+  const kids = row.children || [];
+  for (let i = kids.length - 1; i >= 0; i--) {
+    const ch = kids[i];
+    if (!ch || ch === dot || ch === titleEl) continue;
+    if (titleEl && (ch.contains(titleEl) || titleEl.contains(ch))) continue;
+    const tag = String(ch.tagName || '').toUpperCase();
+    if (tag === 'DIV' || tag === 'SPAN') { rightHost = ch; break; }
+  }
+  if (dot.parentElement !== rightHost || dot.nextSibling !== null) rightHost.appendChild(dot);
+}
+
+function scheduleTaskGlowExpiry(delayMs) {
+  if (isDead()) return;
+  const ms = Math.max(40, Math.min(2000, Math.ceil(delayMs) + 24));
+  if (taskGlowExpiryTimer) {
+    clearTimeout(taskGlowExpiryTimer);
+    nonDiffAnimTimers.delete(taskGlowExpiryTimer);
+  }
+  taskGlowExpiryTimer = setTimeout(() => {
+    nonDiffAnimTimers.delete(taskGlowExpiryTimer);
+    taskGlowExpiryTimer = 0;
+    if (!isDead()) syncSidebarTaskGlow(true);
+  }, ms);
+  nonDiffAnimTimers.add(taskGlowExpiryTimer);
+}
+
+function triggerRowReadOut(row) {
+  if (!row || row.isConnected === false) return;
+  const prevTimer = taskReadOutMap.get(row);
+  if (prevTimer) {
+    clearTimeout(prevTimer);
+    nonDiffAnimTimers.delete(prevTimer);
+  }
+  mut(() => {
+    syncRowDoneDot(row, false);
+    setA(row, A_NF_ROW, 'reading-out');
+  });
+  const tid = setTimeout(() => {
+    nonDiffAnimTimers.delete(tid);
+    if (taskReadOutMap.get(row) === tid) taskReadOutMap.delete(row);
+    if (!isDead() && row.isConnected !== false && ga(row, A_NF_ROW) === 'reading-out') {
+      mut(() => ra(row, A_NF_ROW));
+    }
+  }, NF_READOUT_MS);
+  taskReadOutMap.set(row, tid);
+  nonDiffAnimTimers.add(tid);
+}
+
+function clearAllSidebarTaskGlowDom() {
+  if (!doc?.querySelectorAll) return;
+  mut(() => {
+    for (const d of qa(doc, '.' + NF_DONE_DOT_CLS)) d.remove();
+    for (const el of qa(doc, `[${A_NF_ROW}]`)) ra(el, A_NF_ROW);
+    for (const el of qa(doc, `[${A_NF_TIME_HIDE}]`)) ra(el, A_NF_TIME_HIDE);
+  });
+}
+
+function markSidebarRowReadOnInteraction(row, targetEl) {
+  if (!row || !isTaskGlowEnabled()) return false;
+  // 忽略点击行内更多菜单/删除/置顶等辅助按钮，仅在点击对话项本身进入会话时标为已读
+  const innerBtn = targetEl?.closest ? targetEl.closest('button,[role="button"]') : null;
+  if (innerBtn && innerBtn !== row && row.contains(innerBtn)) return false;
+  const key = resolveSidebarRowTaskKey(row);
+  const wasUnread = Boolean(key && taskUnreadMap.has(key));
+  const domUnread = ga(row, A_NF_ROW) === 'done-unread';
+  if (!wasUnread && !domUnread) return false;
+  if (key) {
+    taskUnreadMap.delete(key);
+    taskFlashMap.delete(key);
+    persistTaskUnreadStore();
+  }
+  triggerRowReadOut(row);
+  return true;
+}
+
+function syncSidebarTaskGlow(force = false) {
+  if (isDead() || !doc?.querySelectorAll) return;
+  if (!isTaskGlowEnabled()) {
+    taskGlowExpiryTimer = cTO(taskGlowExpiryTimer);
+    clearAllSidebarTaskGlowDom();
+    return;
+  }
+  const rows = qa(doc, S_SBR);
+  if (!rows.length) return;
+  const now = Date.now();
+  const winFocused = !doc.hidden && (typeof doc.hasFocus !== 'function' || doc.hasFocus());
+  let unreadDirty = false;
+  let nextExpiryMs = Infinity;
+
+  // 惰性清理超过 10 分钟不在 DOM 里的陈旧运行记录
+  for (const [k, ts] of taskRunningMap) {
+    if (now - ts > 600_000) taskRunningMap.delete(k);
+  }
+
+  mut(() => {
+    for (const row of rows) {
+      const key = resolveSidebarRowTaskKey(row);
+      if (!key) continue;
+      const domRunning = isSidebarRowDomRunning(row);
+      const selected = isSidebarRowSelected(row);
+
+      if (domRunning) {
+        taskRunningMap.set(key, now);
+        taskFlashMap.delete(key);
+        if (taskUnreadMap.delete(key)) unreadDirty = true;
+        setA(row, A_NF_ROW, 'thinking');
+        syncRowDoneDot(row, false);
+        continue;
+      }
+
+      if (taskRunningMap.has(key)) {
+        const elapsed = now - taskRunningMap.get(key);
+        if (elapsed < NF_RUN_DEBOUNCE_MS) {
+          setA(row, A_NF_ROW, 'thinking');
+          syncRowDoneDot(row, false);
+          nextExpiryMs = Math.min(nextExpiryMs, NF_RUN_DEBOUNCE_MS - elapsed);
+          continue;
+        }
+        // 防抖期满：确认思考真正结束
+        taskRunningMap.delete(key);
+        if (!selected || !winFocused) {
+          taskUnreadMap.set(key, { at: now, requireClick: selected });
+          unreadDirty = true;
+          setA(row, A_NF_ROW, 'done-unread');
+          syncRowDoneDot(row, true);
+        } else {
+          // 前台正盯着当前对话跑完：柔和闪过一次完成玻璃微光，不滞留未读蓝框
+          taskFlashMap.set(key, now + NF_FLASH_MS);
+          setA(row, A_NF_ROW, 'done-flash');
+          syncRowDoneDot(row, false);
+          nextExpiryMs = Math.min(nextExpiryMs, NF_FLASH_MS);
+        }
+        continue;
+      }
+
+      const unread = taskUnreadMap.get(key);
+      if (unread) {
+        if (!selected && unread.requireClick) {
+          unread.requireClick = false;
+          unreadDirty = true;
+        }
+        if (selected && winFocused && !unread.requireClick) {
+          taskUnreadMap.delete(key);
+          unreadDirty = true;
+          triggerRowReadOut(row);
+        } else {
+          setA(row, A_NF_ROW, 'done-unread');
+          syncRowDoneDot(row, true);
+        }
+        continue;
+      }
+
+      const flashUntil = taskFlashMap.get(key) || 0;
+      if (flashUntil > now) {
+        setA(row, A_NF_ROW, 'done-flash');
+        syncRowDoneDot(row, false);
+        nextExpiryMs = Math.min(nextExpiryMs, flashUntil - now);
+        continue;
+      }
+      if (flashUntil > 0) taskFlashMap.delete(key);
+
+      const curAttr = ga(row, A_NF_ROW);
+      if (curAttr && curAttr !== 'reading-out') {
+        ra(row, A_NF_ROW);
+        syncRowDoneDot(row, false);
+      } else if (!curAttr && qs(row, '.' + NF_DONE_DOT_CLS)) {
+        syncRowDoneDot(row, false);
+      }
+    }
+  });
+
+  if (unreadDirty) persistTaskUnreadStore();
+  if (Number.isFinite(nextExpiryMs)) scheduleTaskGlowExpiry(nextExpiryMs);
+}
 function cancelScrollGlide() {
 if (scrollGlideRaf && win?.cancelAnimationFrame) { try { win.cancelAnimationFrame(scrollGlideRaf); } catch {} }
 scrollGlideRaf = 0;
@@ -1492,6 +1845,8 @@ function onDocClickCapture(ev) {
 try {
 const t = ev?.target;
 if (isDead() || !t?.closest) return;
+const sbRow = ev?.button == null || ev.button === 0 ? cl(t, S_SBR) : null;
+if (sbRow) markSidebarRowReadOnInteraction(sbRow, t);
 const clickedCv = cl(t, S_CV);
 if (isFormalConv(clickedCv)) cachedConvView = clickedCv;
 const pt = cl(t, '[data-testid="permissions-selector-trigger"]');
@@ -1522,9 +1877,13 @@ if (jumpUserTurn(ev.key === 'ArrowUp' ? -1 : 1, ev.target)) ev.preventDefault?.(
 }
 } catch {}
 }
+function onWinFocusTaskGlow() {
+try { if (!isDead()) syncSidebarTaskGlow(true); } catch {}
+}
 if (win?.addEventListener) {
 win.addEventListener('click', onDocClickCapture, true);
 win.addEventListener('keydown', onWinKeyDown);
+win.addEventListener('focus', onWinFocusTaskGlow);
 }
 // ── Public Lifecycle API ───────────────────────────────────────────────
 function sync(flags = null) {
@@ -1543,7 +1902,10 @@ if (isFull || flags.c || flags.l || flags.b || flags.r || flags.t || langChanged
   syncCodeBlocks(scanScopes, activeConv); syncNavRails(); syncAutoScrollFloorGuard();
 }
 if (isFull || flags.o || flags.c || flags.l || flags.b || flags.r || flags.t || langChanged) syncSubagentRunningAmbient(!!(isFull || flags.o), flags?.o ? null : scanScopes);
-if (isFull || flags.s || flags.r || flags.t || langChanged) syncSidebarOverflowTools();
+if (isFull || flags.s || flags.r || flags.t || langChanged) {
+  syncSidebarOverflowTools();
+  syncSidebarTaskGlow(isFull);
+}
 if (isFull || flags.o || flags.c || flags.b || flags.r) syncPermissionsMenuState();
 if (isFull || flags.g || flags.o || flags.r) syncSettingsDialogChrome(doc, mut, setA);
 if (isFull || flags.c || flags.l || flags.b || flags.r || flags.t || langChanged) {
@@ -1561,11 +1923,13 @@ cancelFoldRaf(); cancelOpenOutlineRaf(); cancelHideOutlineTimer(); cancelScrollG
 foldFeedbackTimer = cTO(foldFeedbackTimer);
 deferredThemeTimer = cTO(deferredThemeTimer);
 ambientThrottleTimer = cTO(ambientThrottleTimer);
+taskGlowExpiryTimer = cTO(taskGlowExpiryTimer);
+taskRunningMap.clear(); taskFlashMap.clear();
 [sonarTimers, nonDiffAnimTimers].forEach((s) => { s.forEach(clearTimeout); s.clear(); });
 if (win?.cancelAnimationFrame) for (const r of ovSecAnimRafs) try { win.cancelAnimationFrame(r); } catch {}
 ovSecAnimRafs.clear();
 try { win?.__agPrismInlineDiff?.unbindHooks?.(); } catch {}
-if (win?.removeEventListener) try { win.removeEventListener('click', onDocClickCapture, true); win.removeEventListener('keydown', onWinKeyDown); } catch {}
+if (win?.removeEventListener) try { win.removeEventListener('click', onDocClickCapture, true); win.removeEventListener('keydown', onWinKeyDown); win.removeEventListener('focus', onWinFocusTaskGlow); } catch {}
 pruneUnsubs(iframeUnsubscribers, true, boundIframes);
 pruneUnsubs(floorUnsubs, true, boundFloorEls);
 iframeSizeCache = new WeakMap();
@@ -1576,7 +1940,8 @@ lastOutlineStructSig = ''; lastOutlineActiveIdx = -1; activeOutlineBtn = null;
 outlineItemBtnByIdx.clear(); activeOvRun.clear(); lastOutModRes = lastOutModRail = null;
 if (doc?.querySelectorAll) {
 mut(() => {
-qa(doc, '.ag-cs-code-fold-btn,.ag-cs-nav-outline-popover,.ag-cs-nav-outline-trigger,.ag-cs-sb-more-wrap').forEach((n) => n.remove());
+qa(doc, '.ag-cs-code-fold-btn,.ag-cs-nav-outline-popover,.ag-cs-nav-outline-trigger,.ag-cs-sb-more-wrap,.' + NF_DONE_DOT_CLS).forEach((n) => n.remove());
+for (const a of [A_NF_ROW, A_NF_TIME_HIDE]) qa(doc, `[${a}]`).forEach((el) => ra(el, a));
 for (const k of 'cs-code-folded|cs-code-sticky|perm-selected|perm-sandbox-sep|sub-running|sub-sec-running|overview-running|sp-running|sb-more-hidden|sb-more-item|scrolling|ov-sec-anim|cs-settings-dlg|cs-settings-nav|cs-nav-active|nav-label|nav-milestone|nav-dense'.split('|')) {
 const a = 'data-ag-' + k; qa(doc, `[${a}]`).forEach((el) => ra(el, a));
 }

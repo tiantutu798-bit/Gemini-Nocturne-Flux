@@ -205,6 +205,17 @@
           ],
         },
         {
+          key: 'sidebarTaskGlow',
+          title: '侧栏任务液态玻璃呼吸灯',
+          desc: '思考中整行呈现液态蓝玻璃呼吸（保留转圈），结束后定格液态蓝+小蓝点，点击进入已读恢复',
+          type: 'select',
+          options: [
+            ['glass', '通透玻璃蓝'],
+            ['vivid', '浓郁宝石蓝'],
+            ['off', '关闭'],
+          ],
+        },
+        {
           key: 'workbenchEnhancer',
           title: '扩展面板防闪白与终端美化',
           desc: '向右侧扩展面板同步深空黑曜变量并统一底部终端暗色切面',

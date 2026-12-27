@@ -146,6 +146,7 @@ test('9. 极简设置面板模块可正常加载且覆盖所有核心开关', ()
     'userBubbleStyle',
     'permissionIconTone',
     'navRailStyle',
+    'sidebarTaskGlow',
     'workbenchEnhancer',
     'effortSliderModule',
     'effortMemory',
@@ -227,4 +228,222 @@ test('13. Antigravity 2.42+/2.43.0 兼容回归（划词引用放行、多分区
   );
 });
 
-console.log(`\nSummary: ${passed}/13 tests passed.`);
+test('14. 侧栏任务 Apple 27 Liquid Glass 呼吸灯 & 完成未读三态（配置、样式与状态机端到端验证）', () => {
+  assert.equal(USER_DEFAULT_CONFIG.sidebarTaskGlow, 'glass');
+  assert.equal(validateConfigEntry('sidebarTaskGlow', 'glass'), true);
+  assert.equal(validateConfigEntry('sidebarTaskGlow', 'vivid'), true);
+  assert.equal(validateConfigEntry('sidebarTaskGlow', 'off'), true);
+  assert.equal(validateConfigEntry('sidebarTaskGlow', 'invalid'), false);
+  assert.equal(normalizeConfig({ sidebarTaskGlow: 'vivid' }).sidebarTaskGlow, 'vivid');
+  assert.equal(normalizeConfig({ sidebarTaskGlow: 'off' }).sidebarTaskGlow, 'off');
+  assert.equal(normalizeConfig({ sidebarTaskGlow: 'bad' }).sidebarTaskGlow, 'glass');
+
+  const uiRt = fs.readFileSync(path.join(ROOT, 'ui-runtime.js'), 'utf8');
+  const css = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
+  assert.ok(uiRt.includes('sidebarTaskGlow:vivid|off:glass') && uiRt.includes('|task-glow'), 'ui-runtime missing task-glow root attr sync');
+  assert.ok(uiRt.includes('[data-nf-row-state="thinking"]'), 'ui-runtime missing offscreen pause for thinking rows');
+  assert.ok(css.includes('[data-nf-row-state="thinking"]') && css.includes('nf-lg-breathe'), 'style.css missing thinking liquid glass breathing rules');
+  assert.ok(css.includes('[data-nf-row-state="done-unread"]') && css.includes('.nf-task-done-dot'), 'style.css missing done-unread & blue dot rules');
+  assert.ok(css.includes('backdrop-filter:blur(22px)') && css.includes('backdrop-filter:blur(24px)'), 'style.css missing enhanced Apple 27 Liquid Glass blur');
+
+  // 轻量 DOM 沙箱：端到端验证「思考中 → 防抖完成未读蓝+小蓝点 → 点击已读退潮」与「前台当前对话直读闪光 / 失焦当前对话保留未读」
+  function mkEl(tag, attrs = {}, text = '') {
+    const attrMap = new Map(Object.entries(attrs));
+    const clsSet = new Set((attrs.class || '').split(/\s+/).filter(Boolean));
+    const el = {
+      nodeType: 1,
+      tagName: tag.toUpperCase(),
+      isConnected: true,
+      parentElement: null,
+      children: [],
+      textContent: text,
+      style: {},
+      classList: {
+        contains: (c) => clsSet.has(c),
+        add: (...cs) => cs.forEach((c) => clsSet.add(c)),
+        remove: (...cs) => cs.forEach((c) => clsSet.delete(c)),
+      },
+      get className() { return [...clsSet].join(' '); },
+      set className(v) { clsSet.clear(); String(v || '').split(/\s+/).filter(Boolean).forEach((c) => clsSet.add(c)); },
+      get nextSibling() {
+        if (!el.parentElement) return null;
+        const idx = el.parentElement.children.indexOf(el);
+        return idx >= 0 ? el.parentElement.children[idx + 1] || null : null;
+      },
+      getAttribute: (k) => (attrMap.has(k) ? attrMap.get(k) : null),
+      setAttribute: (k, v) => {
+        attrMap.set(k, String(v));
+        if (k === 'class') el.className = v;
+      },
+      hasAttribute: (k) => attrMap.has(k),
+      removeAttribute: (k) => attrMap.delete(k),
+      appendChild: (c) => {
+        if (c.parentElement) {
+          const i = c.parentElement.children.indexOf(c);
+          if (i >= 0) c.parentElement.children.splice(i, 1);
+        }
+        c.parentElement = el;
+        el.children.push(c);
+        return c;
+      },
+      remove: () => {
+        if (el.parentElement) {
+          const i = el.parentElement.children.indexOf(el);
+          if (i >= 0) el.parentElement.children.splice(i, 1);
+          el.parentElement = null;
+        }
+        el.isConnected = false;
+      },
+      contains: (node) => {
+        for (let cur = node; cur; cur = cur.parentElement) if (cur === el) return true;
+        return false;
+      },
+      matches: (sel) => {
+        return sel.split(',').some((part) => {
+          const s = part.trim();
+          if (!s) return false;
+          if (s.startsWith('.')) return clsSet.has(s.slice(1));
+          const mAttr = s.match(/^\[([^\]=]+)(?:="([^"]*)")?\]$/);
+          if (mAttr) return mAttr[2] === undefined ? attrMap.has(mAttr[1]) : attrMap.get(mAttr[1]) === mAttr[2];
+          return el.tagName === s.toUpperCase();
+        });
+      },
+      closest: (sel) => {
+        for (let cur = el; cur; cur = cur.parentElement) if (cur.matches(sel)) return cur;
+        return null;
+      },
+      querySelectorAll: (sel) => {
+        const out = [];
+        const walk = (n) => {
+          for (const ch of n.children) {
+            if (ch.matches(sel)) out.push(ch);
+            walk(ch);
+          }
+        };
+        walk(el);
+        return out;
+      },
+      querySelector: (sel) => el.querySelectorAll(sel)[0] || null,
+    };
+    return el;
+  }
+
+  const rootBody = mkEl('body');
+  const htmlEl = mkEl('html', { 'data-ag-cs-style': '1', 'data-ag-cs-task-glow': 'glass' });
+  htmlEl.appendChild(rootBody);
+
+  // 行 A：后台运行任务
+  const rowA = mkEl('div', { 'data-testid': 'conversation-row-sidebar', 'data-cascade-id': 'conv-bg-1', 'data-selected': 'false' });
+  const titleA = mkEl('span', { class: 'truncate' }, 'Codex 任务执行思考级别...');
+  const rightA = mkEl('div');
+  const spinA = mkEl('span', { 'data-testid': 'status-loading-spinner' });
+  rightA.appendChild(spinA);
+  rowA.appendChild(titleA);
+  rowA.appendChild(rightA);
+
+  // 行 B：前台正盯着看的任务
+  const rowB = mkEl('div', { 'data-testid': 'conversation-row-sidebar', 'data-cascade-id': 'conv-fg-1', 'data-selected': 'true' });
+  const titleB = mkEl('span', { class: 'truncate' }, '当前对话');
+  const rightB = mkEl('div');
+  const spinB = mkEl('span', { 'data-testid': 'status-loading-spinner' });
+  rightB.appendChild(spinB);
+  rowB.appendChild(titleB);
+  rowB.appendChild(rightB);
+
+  rootBody.appendChild(rowA);
+  rootBody.appendChild(rowB);
+
+  let focused = true;
+  const listeners = new Map();
+  const mockDoc = {
+    documentElement: htmlEl,
+    body: rootBody,
+    hidden: false,
+    hasFocus: () => focused,
+    createElement: (tag) => mkEl(tag),
+    querySelectorAll: (sel) => htmlEl.querySelectorAll(sel),
+    querySelector: (sel) => htmlEl.querySelector(sel),
+  };
+  const mockWin = {
+    addEventListener: (ev, fn) => listeners.set(ev, fn),
+    removeEventListener: (ev) => listeners.delete(ev),
+    sessionStorage: {
+      _m: new Map(),
+      getItem(k) { return this._m.has(k) ? this._m.get(k) : null; },
+      setItem(k, v) { this._m.set(k, String(v)); },
+      removeItem(k) { this._m.delete(k); },
+    },
+  };
+
+  const enhancerMod = require(path.join(ROOT, 'host-workbench-enhancer.js'));
+  const origNow = Date.now;
+  let fakeNow = 1_700_000_000_000;
+  Date.now = () => fakeNow;
+  let ctl = null;
+  try {
+    ctl = enhancerMod.createHostEnhancerController({
+      doc: mockDoc,
+      win: mockWin,
+      getLang: () => 'zh-CN',
+      getConfig: () => ({ sidebarTaskGlow: 'glass', navRailStyle: 'ruler' }),
+    });
+
+    // 1) 运行中：两行均为 thinking 呼吸态，不出现小蓝点
+    ctl.sync({ s: true });
+    assert.equal(rowA.getAttribute('data-nf-row-state'), 'thinking');
+    assert.equal(rowB.getAttribute('data-nf-row-state'), 'thinking');
+    assert.equal(rowA.querySelector('.nf-task-done-dot'), null);
+
+    // 2) spinner 消失但仅过 200ms（防抖保护期内）：仍保持 thinking
+    spinA.remove();
+    spinB.remove();
+    const timeA = mkEl('span', {}, '刚刚');
+    const timeB = mkEl('span', {}, '刚刚');
+    rightA.appendChild(timeA);
+    rightB.appendChild(timeB);
+    fakeNow += 200;
+    ctl.sync({ s: true });
+    assert.equal(rowA.getAttribute('data-nf-row-state'), 'thinking');
+
+    // 3) 超过 550ms 防抖期：后台行 A 进入 done-unread + 隐藏时间 + 挂载发光小蓝点；前台当前行 B 仅触发 done-flash 不滞留蓝框
+    fakeNow += 450;
+    ctl.sync({ s: true });
+    assert.equal(rowA.getAttribute('data-nf-row-state'), 'done-unread');
+    assert.equal(timeA.getAttribute('data-nf-time-hidden'), '1');
+    assert.ok(rowA.querySelector('.nf-task-done-dot'), 'done-unread row must display blue dot');
+    assert.equal(rowB.getAttribute('data-nf-row-state'), 'done-flash');
+    assert.equal(rowB.querySelector('.nf-task-done-dot'), null);
+
+    // 4) 用户左键点击行 A：立刻标为已读（reading-out 退潮 + 移除小蓝点 + 原生时间恢复）
+    const clickHandler = listeners.get('click');
+    assert.equal(typeof clickHandler, 'function');
+    clickHandler({ target: titleA, button: 0 });
+    assert.equal(rowA.getAttribute('data-nf-row-state'), 'reading-out');
+    assert.equal(rowA.querySelector('.nf-task-done-dot'), null);
+    assert.equal(timeA.hasAttribute('data-nf-time-hidden'), false);
+
+    // 5) 窗口失焦时，当前选中行 B 再次运行并跑完 -> 必须保留 done-unread + 小蓝点，切回前台获焦后不自动消，需用户点击才消
+    focused = false;
+    rightB.appendChild(mkEl('span', { 'data-testid': 'status-loading-spinner' }));
+    fakeNow += 1000;
+    ctl.sync({ s: true });
+    assert.equal(rowB.getAttribute('data-nf-row-state'), 'thinking');
+    rowB.querySelector('[data-testid="status-loading-spinner"]').remove();
+    fakeNow += 700;
+    ctl.sync({ s: true });
+    assert.equal(rowB.getAttribute('data-nf-row-state'), 'done-unread');
+    assert.ok(rowB.querySelector('.nf-task-done-dot'));
+
+    focused = true;
+    ctl.sync({ s: true });
+    assert.equal(rowB.getAttribute('data-nf-row-state'), 'done-unread', 'Unfocused completion should persist until user clicks');
+    clickHandler({ target: titleB, button: 0 });
+    assert.equal(rowB.getAttribute('data-nf-row-state'), 'reading-out');
+    assert.equal(rowB.querySelector('.nf-task-done-dot'), null);
+  } finally {
+    Date.now = origNow;
+    ctl?.destroy?.();
+  }
+});
+
+console.log(`\nSummary: ${passed}/14 tests passed.`);
