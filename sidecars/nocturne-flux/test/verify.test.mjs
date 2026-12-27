@@ -476,4 +476,15 @@ test('14. 侧栏任务 Apple 27 Liquid Glass 呼吸灯 & 完成未读三态（�
   }
 });
 
-console.log(`\nSummary: ${passed}/14 tests passed.`);
+test('15. 输入框/模型弹窗单道暖金亮丝、苹果同心圆角、选中冰蓝微光与极高/极速中文裁切修复', () => {
+  const css = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
+  assert.ok(css.includes('border:.6px solid rgba(255,208,106,.56)'), 'composer card missing 0.6px warm amber hairline');
+  assert.ok(css.includes('border:.55px solid rgba(255,208,106,.56)'), 'model-selector-trigger missing 0.55px warm amber hairline');
+  assert.ok(css.includes('overflow-x:clip !important;overflow-y:visible !important') && css.includes('text-box:normal!important'), 'model/permissions triggers missing CJK bottom-clip fix');
+  assert.ok(css.includes('#FFD166'), 'permissions-selector-trigger missing warm gold lightning visibility boost');
+  assert.ok(css.includes('border-radius:18px!important') && css.includes('border:.6px solid rgba(255,208,106,.58)'), 'model selector panel missing 18px Apple radius & amber hairline');
+  assert.ok(css.includes('border-radius:12px!important') && css.includes('[role="menuitem"]:has(svg.lucide-check)'), 'model options missing 12px concentric radius & ice-blue selected glow');
+  assert.ok(css.includes('border-radius:14px!important'), 'effort slider card missing 14px rounded glass style');
+});
+
+console.log(`\nSummary: ${passed}/15 tests passed.`);

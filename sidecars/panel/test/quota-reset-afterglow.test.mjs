@@ -517,4 +517,13 @@ test('TurnQuotaLedger.queuePreviewResetEvent: supports cross-window sidecar prev
     apiActionsSrc.includes("data.__bridgeAction === 'quota_reset_preview'"),
     'api-actions.mjs must handle quota_reset_preview bridge action'
   );
+
+  // 5) 验证顶栏方案 A 灵动液态玻璃双胶囊样式存在且保留纯白文字与全圆角
+  const overlayCss = readFileSync(join(here, '../src/styles/overlay.css'), 'utf8');
+  assert.ok(
+    overlayCss.includes('@keyframes wm-sonar-ring') &&
+      overlayCss.includes('.wm-multi-btn.is-running') &&
+      overlayCss.includes('backdrop-filter: blur(20px) saturate(185%)'),
+    'overlay.css must include Scheme A Apple Liquid Glass dual-pill styling'
+  );
 });

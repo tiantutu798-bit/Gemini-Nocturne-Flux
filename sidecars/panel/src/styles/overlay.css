@@ -99,25 +99,41 @@
     opacity: 1;
   }
   50% {
-    opacity: 0.38;
+    opacity: 0.42;
   }
 }
 
-/* 左侧多会话实时状态触发器（无边框、与宿主顶栏按钮同高 28px、整数行高防压扁） */
+@keyframes wm-sonar-ring {
+  0% {
+    transform: scale(0.7);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(1.95);
+    opacity: 0;
+  }
+}
+
+/* 左侧多会话实时状态触发器：方案 A Apple Liquid Glass 灵动液态玻璃药丸 */
 .wm-multi-btn {
   position: relative;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 28px;
-  padding: 0 8px;
+  height: 27px;
+  padding: 0 10px;
   margin: 0;
-  background: transparent;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.085) 0%, rgba(255, 255, 255, 0.04) 100%);
+  backdrop-filter: blur(18px) saturate(180%);
+  -webkit-backdrop-filter: blur(18px) saturate(180%);
   color: #ffffff;
   border: none;
   outline: none;
-  box-shadow: none;
-  border-radius: var(--radius-sm);
+  box-shadow:
+    inset 0 0.75px 0 rgba(255, 255, 255, 0.22),
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.12),
+    0 3px 10px -4px rgba(0, 0, 0, 0.55);
+  border-radius: 999px;
   font-family: inherit;
   font-size: 12px;
   font-weight: 450;
@@ -129,7 +145,8 @@
   white-space: nowrap;
   contain: layout style;
   transition:
-    background-color var(--dur-instant) var(--ease-fast),
+    background 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.24s cubic-bezier(0.22, 1, 0.36, 1),
     color var(--dur-instant) var(--ease-fast);
 }
 
@@ -141,31 +158,65 @@
 }
 
 .wm-multi-btn:hover {
-  background: color-mix(in srgb, var(--text-primary) 7%, transparent);
-  color: var(--text-primary);
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.125) 0%, rgba(255, 255, 255, 0.065) 100%);
+  box-shadow:
+    inset 0 0.75px 0 rgba(255, 255, 255, 0.30),
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.20),
+    0 4px 12px -4px rgba(0, 0, 0, 0.6);
+  color: #ffffff;
 }
 
 .wm-multi-btn.is-open {
-  background: color-mix(in srgb, var(--text-primary) 11%, transparent);
-  color: var(--text-primary);
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.15) 0%, rgba(255, 255, 255, 0.08) 100%);
+  color: #ffffff;
+}
+
+.wm-multi-btn.is-running {
+  background: linear-gradient(142deg, rgba(30, 126, 255, 0.26) 0%, rgba(16, 92, 224, 0.18) 60%, rgba(44, 146, 255, 0.22) 100%);
+  box-shadow:
+    inset 0 0.75px 0 rgba(206, 236, 255, 0.44),
+    inset 0 0 0 0.5px rgba(108, 192, 255, 0.34),
+    0 4px 14px -5px rgba(24, 132, 255, 0.46);
+}
+
+.wm-multi-btn.is-running:hover {
+  background: linear-gradient(142deg, rgba(38, 136, 255, 0.34) 0%, rgba(22, 104, 236, 0.24) 60%, rgba(56, 158, 255, 0.28) 100%);
+  box-shadow:
+    inset 0 0.75px 0 rgba(222, 244, 255, 0.54),
+    inset 0 0 0 0.5px rgba(132, 206, 255, 0.46),
+    0 5px 16px -5px rgba(28, 138, 255, 0.55);
 }
 
 .wm-multi-dot {
   width: 8px;
   height: 8px;
-  border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--text-secondary) 44%, transparent);
+  position: relative;
+  border-radius: 999px;
+  background: #4b5568;
   flex-shrink: 0;
+  transition: background 0.24s ease, box-shadow 0.24s ease;
 }
 
 .wm-multi-btn.is-running .wm-multi-dot {
-  background: var(--accent-primary);
-  animation: wm-dot-pulse 1.5s ease-in-out infinite;
+  background: radial-gradient(circle at 35% 30%, #f0f9ff 0%, #6cc6ff 40%, #0a84ff 85%);
+  box-shadow: 0 0 8px rgba(56, 172, 255, 0.95);
+  animation: none;
+}
+
+.wm-multi-btn.is-running .wm-multi-dot::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border-radius: 999px;
+  border: 1px solid rgba(92, 192, 255, 0.75);
+  pointer-events: none;
+  animation: wm-sonar-ring 2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
 
 .wm-multi-btn.is-waiting .wm-multi-dot {
-  background: var(--metric-warn);
-  animation: wm-dot-pulse 1.5s ease-in-out infinite;
+  background: radial-gradient(circle at 35% 30%, #fff4cc 0%, #ffd166 45%, #f59e0b 88%);
+  box-shadow: 0 0 8px rgba(245, 158, 11, 0.85);
+  animation: wm-dot-pulse 1.6s ease-in-out infinite;
 }
 
 .wm-multi-label {
@@ -184,20 +235,27 @@
   font-weight: 500;
 }
 
+/* 右侧主监控仪表盘：方案 A Apple Liquid Glass 液态玻璃长胶囊 */
 .wm-capsule-btn {
   position: relative;
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  height: 28px;
-  padding: 0 9px;
+  height: 27px;
+  padding: 0 12px;
   margin: 0;
-  background: transparent;
+  background: linear-gradient(165deg, rgba(255, 255, 255, 0.08) 0%, rgba(196, 214, 245, 0.035) 100%);
+  backdrop-filter: blur(20px) saturate(185%);
+  -webkit-backdrop-filter: blur(20px) saturate(185%);
   color: #ffffff;
   border: none;
   outline: none;
-  box-shadow: none;
-  border-radius: var(--radius-sm);
+  box-shadow:
+    inset 0 0.75px 0 rgba(235, 245, 255, 0.24),
+    inset 0 -0.5px 0 rgba(120, 170, 255, 0.08),
+    inset 0 0 0 0.5px rgba(215, 230, 255, 0.13),
+    0 4px 14px -6px rgba(0, 0, 0, 0.62);
+  border-radius: 999px;
   font-family: inherit;
   font-size: 12px;
   font-weight: 450;
@@ -209,18 +267,28 @@
   white-space: nowrap;
   contain: layout style;
   transition:
-    background-color var(--dur-instant) var(--ease-fast),
+    background 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.24s cubic-bezier(0.22, 1, 0.36, 1),
     color var(--dur-instant) var(--ease-fast);
 }
 
 .wm-capsule-btn:hover {
-  background: color-mix(in srgb, var(--text-primary) 7%, transparent);
-  color: var(--text-primary);
+  background: linear-gradient(165deg, rgba(255, 255, 255, 0.115) 0%, rgba(196, 214, 245, 0.055) 100%);
+  box-shadow:
+    inset 0 0.75px 0 rgba(242, 248, 255, 0.32),
+    inset 0 -0.5px 0 rgba(120, 170, 255, 0.12),
+    inset 0 0 0 0.5px rgba(215, 230, 255, 0.22),
+    0 5px 16px -6px rgba(0, 0, 0, 0.68);
+  color: #ffffff;
 }
 
 .wm-capsule-btn.is-open {
-  background: color-mix(in srgb, var(--text-primary) 11%, transparent);
-  color: var(--text-primary);
+  background: linear-gradient(165deg, rgba(255, 255, 255, 0.14) 0%, rgba(196, 214, 245, 0.075) 100%);
+  box-shadow:
+    inset 0 0.75px 0 rgba(245, 250, 255, 0.36),
+    inset 0 0 0 0.5px rgba(215, 230, 255, 0.26),
+    0 5px 16px -6px rgba(0, 0, 0, 0.7);
+  color: #ffffff;
 }
 
 /* 右侧胶囊通用槽位容器与按指标预占定宽（严格防止动态数值跳动，保留舒展字间距） */
@@ -257,18 +325,20 @@
   height: 14px;
   flex-shrink: 0;
   transform: rotate(-90deg);
+  overflow: visible;
+  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--ring-color, var(--accent-primary)) 52%, transparent));
 }
 
 .wm-ring-track {
   fill: none;
-  stroke: color-mix(in srgb, var(--text-secondary) 24%, transparent);
-  stroke-width: 2;
+  stroke: rgba(255, 255, 255, 0.16);
+  stroke-width: 2.1;
 }
 
 .wm-ring-fill {
   fill: none;
   stroke: var(--ring-color, var(--accent-primary));
-  stroke-width: 2;
+  stroke-width: 2.1;
   stroke-linecap: round;
   transition:
     stroke-dashoffset var(--dur-normal) var(--ease-fast),
@@ -296,7 +366,7 @@
 .wm-sep {
   width: 1px;
   height: 12px;
-  background: color-mix(in srgb, var(--text-secondary) 26%, transparent);
+  background: linear-gradient(180deg, transparent, rgba(220, 234, 255, 0.24) 50%, transparent);
   flex-shrink: 0;
 }
 
