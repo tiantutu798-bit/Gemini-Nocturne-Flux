@@ -266,9 +266,9 @@ test('ThoughtTranslatorWidget defaults to zh_only with response typography, auto
     assert.equal(content1.getAttribute('data-wm-thought-zh-only'), '1');
     assert.equal(content1.getAttribute('data-wm-thought-bilingual'), null);
 
-    // 校验译文字体样式严格匹配正文原装字体 (SF Pro + PingFang SC, 16px, line-height 1.7, #F2F2F5)
+    // 校验译文字体样式统一匹配全 App 宋体衬线字体 (Songti SC, 16px, line-height 1.7, #F2F2F5)
     const injectedStyle = mockDoc.getElementById('ag-usage-monitor-thought-zh-styles')?.textContent || '';
-    assert.ok(injectedStyle.includes('"SF Pro Text"') && injectedStyle.includes('"PingFang SC"'));
+    assert.ok(injectedStyle.includes('"Songti SC"') && injectedStyle.includes('"STSong"'));
     assert.ok(injectedStyle.includes('font-size: 16px !important;'));
     assert.ok(injectedStyle.includes('line-height: 1.7 !important;'));
     assert.ok(injectedStyle.includes('letter-spacing: 0.005em !important;'));

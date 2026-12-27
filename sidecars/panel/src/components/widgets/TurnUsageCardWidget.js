@@ -28,7 +28,7 @@ const TURN_CARD_INLINE_STYLES = `
   border-radius: 8px;
   border: 1px solid rgba(128, 128, 128, 0.2);
   background: rgba(128, 128, 128, 0.055);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-family: "Songti SC", "STSong", "Noto Serif CJK SC", "SimSun", Georgia, "Times New Roman", serif;
   font-size: 12px;
   line-height: 1.45;
   color: inherit;

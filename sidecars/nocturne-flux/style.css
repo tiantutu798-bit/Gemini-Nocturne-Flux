@@ -7,8 +7,8 @@ html[data-ag-cs-style]{
 --ag-ease-out:cubic-bezier(.16,1,.3,1);--ag-ease-standard:cubic-bezier(.2,0,0,1);
 --ag-ease-spring:cubic-bezier(.34,1.4,.64,1);--ag-spring-sidebar:cubic-bezier(.22,1.08,.36,1);--_t1:background-color .12s ease,color .12s ease;--_t2:background-color .12s ease,border-color .12s ease,color .12s ease;--_t3:background-color .14s,border-color .14s,color .14s;--_t4:background-color .13s,border-color .13s,color .13s;--_ts:transform .12s var(--ag-ease-spring);
 --ag-cs-r-sm:4px;--ag-cs-r-md:6px;--ag-cs-r-lg:10px;
---font-sans:-apple-system,BlinkMacSystemFont,'SF Pro Text','SF Pro Display','PingFang SC','Hiragino Sans GB','Segoe UI','Microsoft YaHei',sans-serif;
---ag-cs-mono-stack:var(--editor-font-family,'SF Mono',ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace);
+--font-sans:'Songti SC','STSong','Noto Serif CJK SC','SimSun',Georgia,'Times New Roman',serif;
+--ag-cs-mono-stack:'Songti SC','STSong','Noto Serif CJK SC','SimSun',Georgia,'Times New Roman',serif;
 --ag-cs-tonal-0:#08090C;--ag-cs-tonal-1:#0D0F14;--ag-cs-tonal-2:#13161E;--ag-cs-tonal-3:#1A1E29;--ag-cs-tonal-4:#202534;
 --_tw:color-mix(in srgb,var(--primary,#669DF6) 8%,#0000);--ag-prism-b38:color-mix(in srgb,var(--primary) 38%,var(--ag-cs-border-2));--ag-prism-b42:color-mix(in srgb,var(--primary) 42%,var(--ag-cs-border-2));--ag-prism-g42:color-mix(in srgb,var(--primary) 42%,#0000);--ag-stream-f0:#F2F2F52E;--ag-stream-f1:#F2F2F56B;--ag-stream-f2:#F2F2F5A8;--ag-stream-f3:#F2F2F5D9;--ag-stream-f4:#F2F2F5F0;
 --_fh2:0 0 0 2px var(--_fr),0 0 0 4px var(--_fh);
@@ -73,7 +73,7 @@ color-scheme:dark!important;--background:#0B0B0E!important;--content:#0E0E11!imp
 &[data-ag-cs-corners="sharp"],&[data-ag-cs-corners="sharp"]>body{--ag-cs-r-sm:2px;--ag-cs-r-md:4px;--ag-cs-r-lg:6px;--nux-radius-md:8px!important;--nux-radius-lg:10px!important;--nux-radius-xl:14px!important;--nux-radius-2xl:16px!important;--nux-overlay-inset:4px!important}
 &[data-ag-cs-corners="balanced"],&[data-ag-cs-corners="balanced"]>body{--ag-cs-r-sm:4px;--ag-cs-r-md:6px;--ag-cs-r-lg:10px;--nux-radius-md:10px!important;--nux-radius-lg:13px!important;--nux-radius-xl:16px!important;--nux-radius-2xl:18px!important;--nux-overlay-inset:4px!important}
 &[data-ag-cs-corners="soft"],&[data-ag-cs-corners="soft"]>body{--ag-cs-r-sm:6px;--ag-cs-r-md:10px;--ag-cs-r-lg:14px;--nux-radius-md:12px!important;--nux-radius-lg:16px!important;--nux-radius-xl:20px!important;--nux-radius-2xl:22px!important;--nux-overlay-inset:5px!important}
-&[data-ag-cs-code-font="default"][data-ag-cs-ligatures="1"],&:not([data-ag-cs-code-font])[data-ag-cs-ligatures="1"]{--ag-cs-mono-stack:'SF Mono',ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace}
+&[data-ag-cs-code-font="default"][data-ag-cs-ligatures="1"],&:not([data-ag-cs-code-font])[data-ag-cs-ligatures="1"]{--ag-cs-mono-stack:'Songti SC','STSong','Noto Serif CJK SC','SimSun',Georgia,'Times New Roman',serif}
 &[data-ag-cs-code-font="jetbrains"]{--ag-cs-mono-stack:'JetBrains Mono','Cascadia Code','Fira Code',Consolas,ui-monospace,monospace}
 &[data-ag-cs-code-font="cascadia"]{--ag-cs-mono-stack:'Cascadia Code','Cascadia Mono','Fira Code',Consolas,ui-monospace,monospace}
 &[data-ag-cs-code-font="sfmono"]{--ag-cs-mono-stack:'SF Mono',SFMono-Regular,Menlo,Monaco,Consolas,ui-monospace,monospace}
@@ -742,9 +742,8 @@ html[data-ag-cs-motion="off"] :is(.nf-sd-nordic-curtain,.nf-sd-nordic-sheen,.nf-
 @keyframes nf-sd-nordic-b{0%{transform:skewY(-5deg) translate3d(12px,0,0);opacity:.65}100%{transform:skewY(-3.5deg) translate3d(-12px,6px,0);opacity:1}}
 @keyframes nf-sd-twinkle{0%{opacity:.28}100%{opacity:.92}}
 @keyframes nf-sd-swell{0%{filter:brightness(1)}36%{filter:brightness(1.22)}100%{filter:brightness(1)}}
-/* 全 App 苹果原装字体统一 (macOS SF Pro + 苹方 PingFang SC / 代码 SF Mono) */
-html[data-ag-cs-style],html[data-ag-cs-style]>body{--font-sans:-apple-system,BlinkMacSystemFont,'SF Pro Text','SF Pro Display','PingFang SC','Hiragino Sans GB','Segoe UI','Microsoft YaHei',sans-serif!important;--font-display:-apple-system,BlinkMacSystemFont,'SF Pro Display','SF Pro Text','PingFang SC','Hiragino Sans GB',sans-serif!important;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
-html[data-ag-cs-style]:not([data-ag-cs-code-font="jetbrains"]):not([data-ag-cs-code-font="cascadia"]){--font-mono:'SF Mono',ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace!important}
-html[data-ag-cs-style] :is(body,button,input,textarea,select,[role="menuitem"],[role="dialog"],[data-testid="conversation-view"],[data-testid="conversation-row-sidebar"],[data-testid="model-selector-panel"],[data-testid="agent-input-box"],.surface-composer-card,.agy-overlay,.agy-home,.agy-sheet){font-family:var(--font-sans)!important;font-variant-numeric:tabular-nums}
-html[data-ag-cs-style] :is(h1,h2,h3,.home-greeting-title){font-family:var(--font-display)!important;letter-spacing:-.018em}
-html[data-ag-cs-style] :is(pre,code,kbd,samp,.font-mono,.monaco-editor,.monaco-editor .view-lines){font-family:var(--font-mono,'SF Mono',ui-monospace,SFMono-Regular,Menlo,monospace)!important}
+/* 全 App 宋体衬线字体统一 (macOS Songti SC 华文宋体) */
+html[data-ag-cs-style],html[data-ag-cs-style]>body{--nf-font-serif:'Songti SC','STSong','Noto Serif CJK SC','SimSun',Georgia,'Times New Roman',serif;--font-sans:var(--nf-font-serif)!important;--font-display:var(--nf-font-serif)!important;--font-mono:var(--nf-font-serif)!important;--editor-font-family:var(--nf-font-serif)!important;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+html[data-ag-cs-style] body,html[data-ag-cs-style] body :not(svg){font-family:var(--font-sans)!important;font-variant-numeric:tabular-nums}
+html[data-ag-cs-style] :is(h1,h2,h3,.home-greeting-title){font-family:var(--font-display)!important;letter-spacing:-.012em}
+html[data-ag-cs-style] :is(pre,code,kbd,samp,.font-mono,.monaco-editor,.monaco-editor .view-lines,.ag-cs-orch-value,.ces-ag-effort-value){font-family:var(--font-mono)!important}

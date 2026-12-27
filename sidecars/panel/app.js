@@ -13545,7 +13545,7 @@ const TURN_CARD_INLINE_STYLES = `
   border-radius: 8px;
   border: 1px solid rgba(128, 128, 128, 0.2);
   background: rgba(128, 128, 128, 0.055);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-family: "Songti SC", "STSong", "Noto Serif CJK SC", "SimSun", Georgia, "Times New Roman", serif;
   font-size: 12px;
   line-height: 1.45;
   color: inherit;
@@ -14877,9 +14877,9 @@ const THOUGHT_AUTO_EXPAND_MAX_ATTEMPTS = 3;
 const THOUGHT_COLLAPSED_KEYS_LIMIT = 500;
 
 const THOUGHT_SANS_STACK =
-  `var(--font-sans, -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "PingFang SC", "Hiragino Sans GB", "Segoe UI", "Microsoft YaHei", sans-serif)`;
+  `var(--font-sans, "Songti SC", "STSong", "Noto Serif CJK SC", "SimSun", Georgia, "Times New Roman", serif)`;
 const THOUGHT_MONO_STACK =
-  `var(--font-mono, var(--ag-cs-mono-stack, "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace))`;
+  `var(--font-mono, "Songti SC", "STSong", "Noto Serif CJK SC", "SimSun", Georgia, "Times New Roman", serif)`;
 
 const BLOCK_TAG_SET = new Set([
   'P',

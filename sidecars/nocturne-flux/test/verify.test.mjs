@@ -816,16 +816,16 @@ test('16. 底部冷调 88% 纯柔雾 + 方案 ④ 极夜北极光丝幕（彻底
   }
 });
 
-test('17. 全 App 苹果原装字体 (SF Pro + 苹方 / SF Mono) 统一与源码自动热重载引擎校验', () => {
+test('17. 全 App 宋体衬线字体 (Songti SC) 统一与源码自动热重载引擎校验', () => {
   const css = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
   const panelSrc = fs.readFileSync(path.join(ROOT, 'src/runtime/flux-settings-panel.js'), 'utf8');
   const injectMod = require(path.join(ROOT, 'inject.js'));
 
   assert.ok(!css.includes('Google Sans'), 'style.css must no longer prioritize Google Sans');
-  assert.ok(!css.includes('Newsreader'), 'home greeting must use Apple native SF Pro + PingFang SC instead of Newsreader');
-  assert.ok(css.includes("-apple-system,BlinkMacSystemFont,'SF Pro Text','SF Pro Display','PingFang SC'"), 'style.css missing Apple native SF Pro + PingFang SC stack');
-  assert.ok(css.includes("'SF Mono',ui-monospace,SFMono-Regular"), 'style.css missing Apple native SF Mono default stack');
-  assert.ok(panelSrc.includes("'SF Pro Text','PingFang SC'"), 'settings panel missing Apple native font stack');
+  assert.ok(!css.includes('Newsreader'), 'home greeting must not use Newsreader');
+  assert.ok(css.includes("--nf-font-serif:'Songti SC','STSong','Noto Serif CJK SC','SimSun'"), 'style.css missing Songti SC serif font stack');
+  assert.ok(css.includes('html[data-ag-cs-style] body,html[data-ag-cs-style] body :not(svg){font-family:var(--font-sans)!important'), 'style.css must apply Songti SC globally across the entire app');
+  assert.ok(panelSrc.includes("'Songti SC','STSong'"), 'settings panel missing Songti SC font stack');
 
   // 源码热重载签名校验：仅跟踪源码文件并排除运行时数据/测试目录
   assert.equal(typeof injectMod.computeFluxCodeSig, 'function');

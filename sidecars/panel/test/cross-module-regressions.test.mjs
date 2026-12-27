@@ -788,8 +788,8 @@ test('panel typography scales all view/table/chart CSS rules via --fs-* tokens w
     );
   }
   const tokensCss = fs.readFileSync(join(stylesDir, 'tokens.css'), 'utf8');
-  assert.match(tokensCss, /--font-sans\s*:[^;]+"SF Pro Text"/);
-  assert.match(tokensCss, /--font-mono\s*:\s*ui-monospace,\s*SFMono-Regular,\s*"SF Mono"/);
+  assert.match(tokensCss, /--font-sans\s*:[^;]+"Songti SC"/);
+  assert.match(tokensCss, /--font-mono\s*:[^;]+"Songti SC"/);
   assert.match(tokensCss, /:host\(\[data-font-scale="xl"\]\)/);
   assert.match(tokensCss, /\[data-font-scale\]\s*\{[\s\S]*?--fs-base-sm:/);
   assert.doesNotMatch(tokensCss, /:root,\s*:host\s*\{[^}]*--ui-font-scale\s*:\s*1\s*;/);
@@ -970,7 +970,7 @@ test('post-compaction context preserves static channels + checkpoint summary, ca
   assert.match(stylesCss, /@container\s*\(max-width:\s*30em\)\s*\{[\s\S]*?\.pill-tab-badge\s*\{\s*display:\s*none\s*!important;/);
   assert.doesNotMatch(stylesCss, /\.structure-preview-canvas[^{]*\{[^}]*zoom:/, 'Structure preview must stay 1:1 without zoom distortion');
   assert.match(stylesCss, /\.preview-capsule-bar\s*\{[^}]*font-family:\s*var\(--font-sans\)/s);
-  assert.match(stylesCss, /--font-sans:\s*-apple-system,\s*BlinkMacSystemFont,\s*"SF Pro Text",\s*"SF Pro Display",\s*"PingFang SC"/);
+  assert.match(stylesCss, /--font-sans:\s*"Songti SC",\s*"STSong"/);
   assert.match(stylesCss, /\.wm-hover-tip,\s*\.wm-popover-panel,\s*\.wm-multi-panel\s*\{[^}]*border-radius:\s*20px;/s);
 });
 
