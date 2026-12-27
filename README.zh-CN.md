@@ -1,383 +1,229 @@
 <div align="center">
 
-<img src="assets/logo.svg" alt="Antigravity Usage & Speed Monitor Logo" width="84" />
+<img src="assets/logo.svg" alt="Gemini Nocturne Flux Logo" width="84" />
 
 # Gemini Nocturne Flux · 用量监控 + 墨曜流光整合版
 
-Google Antigravity 2.0、Antigravity IDE 与 Antigravity CLI 的**一站式本地用量监控 + 深空黑曜光学流光美化整合插件**（原 [`tiantutu798-bit/Gemini`](https://github.com/tiantutu798-bit/Gemini) `sidecars/panel/` 核心零改动，并行集成 [`Nocturne Flux`](sidecars/nocturne-flux/README.md) 美化模块），无外部 npm 依赖，只需启用这一个插件即可同时生效。
+面向 Google Antigravity 2.0、Antigravity IDE 与 Antigravity CLI 的**一站式实时用量监控 + Apple 液态玻璃深空黑曜光学美化整合插件** —— **0 外部 npm 依赖**、**0 上下文 Token 损耗**、**1.5 秒保存即热重载**，只需启用这一个插件即可全套生效。
 
-[![Version](https://img.shields.io/badge/version-v1.6.0-10b981?style=flat-square)](https://github.com/tiantutu798-bit/Gemini/releases/tag/v1.6.0)
-[![Stars](https://img.shields.io/github/stars/tiantutu798-bit/Gemini?style=flat-square&color=f59e0b)](https://github.com/tiantutu798-bit/Gemini/stargazers)
-[![License](https://img.shields.io/github/license/tiantutu798-bit/Gemini?style=flat-square&color=3b82f6)](LICENSE)
+[![Version](https://img.shields.io/badge/version-v1.6.6-10b981?style=flat-square)](https://github.com/tiantutu798-bit/Gemini-Nocturne-Flux)
+[![Stars](https://img.shields.io/github/stars/tiantutu798-bit/Gemini-Nocturne-Flux?style=flat-square&color=f59e0b)](https://github.com/tiantutu798-bit/Gemini-Nocturne-Flux/stargazers)
+[![License](https://img.shields.io/badge/license-GPL--3.0--only-3b82f6?style=flat-square)](LICENSE)
+[![Tests](https://img.shields.io/badge/tests-177%2F177%20%E5%85%A8%E7%BB%BF-10b981?style=flat-square)](#本地开发)
 [![Zero Dependencies](https://img.shields.io/badge/dependencies-0%20npm%20%E4%BE%9D%E8%B5%96-10b981?style=flat-square)](#本地开发)
-[![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-6366f1?style=flat-square)](#客户端支持)
+[![Platforms](https://img.shields.io/badge/platforms-macOS%20%7C%20Windows%20%7C%20Linux-6366f1?style=flat-square)](#客户端支持)
 
-[English](README.md) · **简体中文**
+[English](README.md) · **简体中文** · [Nocturne Flux 美化模块文档](sidecars/nocturne-flux/README.md)
 
-[**✨ 核心创新（置顶）**](#核心创新亮点置顶) · [四张实拍图](#1-四张核心实拍图) · [顶栏/输入栏双池额度](#2-输入框底部-6-槽常驻额度栏) · [蓝→橙黄→红渐变](#3-剩余量优先--蓝橙黄红连续渐变) · [每轮内联用量卡](#4-对话流每轮回答底部内联用量摘要卡) · [安装](#安装) · [功能](#功能) · [开发](#本地开发)
-
-<br />
-
-<img src="assets/composer-quota-bar.png" alt="输入框底部 6 槽常驻额度栏（含蓝→橙黄→红进度环）" width="100%" />
+[**📸 全模块视觉画廊**](#-全模块视觉画廊每一处高定细节一图看尽) · [顶栏与冰曜弹窗](#1-顶栏液态玻璃双胶囊--冰曜液态玻璃下拉面板) · [侧栏四态呼吸灯](#2-侧栏任务四态液态玻璃呼吸灯--暖金琥珀定位柱) · [暖金输入框与模型菜单](#3-暖金亮丝输入框苹果同心圆角模型选择器与切工水晶) · [极夜丝幕与刻度尺](#4-极夜北极光丝幕88-冷调纯柔雾与苹果流光刻度尺) · [全屏羽翼余晖与每轮账本](#5-跨重启全屏羽翼余晖--每轮实测额度扣减账本) · [苹果原装字体与热重载](#6-全-app-苹果原装字体与-15s-自动热重载) · [安装](#安装)
 
 <br />
 
-[下载源码压缩包 (`main.zip`)](https://github.com/tiantutu798-bit/Gemini/archive/refs/heads/main.zip) · [查看上游原仓库 (`yuhuan-dev/antigravity-usage-monitor`)](https://github.com/yuhuan-dev/antigravity-usage-monitor)
+<img src="assets/showcase/01-hero-overview.png" alt="Gemini Nocturne Flux 深空黑曜光学流光与实时用量监控全景" width="100%" />
+
+<br />
+
+[下载源码压缩包 (`main.zip`)](https://github.com/tiantutu798-bit/Gemini-Nocturne-Flux/archive/refs/heads/main.zip) · [用量监控上游 (`yuhuan-dev/antigravity-usage-monitor`)](https://github.com/yuhuan-dev/antigravity-usage-monitor) · [光学流光上游 (`RMvdesi/obsidian-prism`)](https://github.com/RMvdesi/obsidian-prism)
 
 </div>
 
 ---
 
-## 🌌 整合版新增：内置 Nocturne Flux · 墨曜流光美化套件
-
 > [!IMPORTANT]
-> 本整合仓库采用 **GNU GPL v3.0 only** 开源协议，完整保留原 [`tiantutu798-bit/Gemini`](https://github.com/tiantutu798-bit/Gemini)（基于 [`yuhuan-dev/antigravity-usage-monitor`](https://github.com/yuhuan-dev/antigravity-usage-monitor)）的全部代码与 Git 提交历史（`sidecars/panel/` 一字节未改），并在独立子目录 [`sidecars/nocturne-flux/`](sidecars/nocturne-flux/README.md) 中集成衍生自 **[Obsidian Prism](https://github.com/RMvdesi/obsidian-prism)**（by [@RMvdesi](https://github.com/RMvdesi)，修改日期：2026-12-08）的精简流光美学模块。完整法定署名与上游 MIT 声明保留于根目录 [`NOTICE`](NOTICE) 与 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)。
-
-- **单插件双核零冲突启停**：通过 [`mcp_config.json`](mcp_config.json) 并行注册第二个 **0 上下文 Token 损耗**的 MCP 宿主保活入口（`sidecars/nocturne-flux/mcp-entry.mjs`）；启用插件时监控与流光美化同步上线，关闭插件时两者自动无痕清理退出。
-- **纯净深空黑曜单主题 + Smoked Obsidian 切面**：裁剪冗余深浅主题，支持 5 档强调色、3 档圆角、代码等宽字体/编程连字与 4 档环境光浓度。
-- **全套流光与细腻微动效**：近场边框流光、首页/对话页字符波纹与首页底部光晕、深色语义余晖（极夜琉纱 / 幽邃光晕 + 浓度 + 帧率上限）、五级水墨流式吐字淡入、阻尼弹簧、平滑打字光标、微动态图标、回到底部高速惯性滚落。
-- **气泡、图标与局部色彩统一**：用户消息气泡光学质感（`prism` / `aura`）、双色棱镜权限图标（`duotone`）、模型星标着色、扩展面板防闪白（24 变量同步）与终端区深色美化。
-- **推理等级星空滑块 & 切工水晶**：模型菜单内置星空推理滑块，Orchestrator 自动呈现折射切工水晶条（已移除元素周期表弹窗与迷你元素键帽，界面更纯粹轻量）。
-- **独立外观设置与配置隔离**：在 Antigravity **设置 → 外观** 底部直接展开「Nocturne Flux · 墨曜流光」面板微调 20 项开关，配置独立存放在 `${PLUGIN_DATA}/nocturne-flux-config.json`，与用量监控 `settings.json` 互不干扰。
+> 本整合仓库采用 **GNU GPL v3.0 only** 开源协议，通过 [`mcp_config.json`](mcp_config.json) 并行托管两个 **0 Token 损耗**的 MCP 宿主保活入口：实时用量与额度监控（[`sidecars/panel/`](sidecars/panel/)，衍生自 [`yuhuan-dev/antigravity-usage-monitor`](https://github.com/yuhuan-dev/antigravity-usage-monitor)）以及纯净深空黑曜光学美化（[`sidecars/nocturne-flux/`](sidecars/nocturne-flux/README.md)，衍生自 [`RMvdesi/obsidian-prism`](https://github.com/RMvdesi/obsidian-prism)）。全程纯内存 CDP 热注入，**零修改 `app.asar`**；完整法定署名与上游声明保留于 [`LICENSE`](LICENSE)、[`NOTICE`](NOTICE) 与 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)。
 
 ---
 
-<a id="核心创新亮点置顶"></a>
+## 📸 全模块视觉画廊（每一处高定细节一图看尽）
 
-## ✨ 核心创新亮点（置顶）
+### 1. 顶栏液态玻璃双胶囊 + ① 冰曜液态玻璃下拉面板
 
-> [!IMPORTANT]
-> 本项目是基于 [`yuhuan-dev/antigravity-usage-monitor`](https://github.com/yuhuan-dev/antigravity-usage-monitor)（`v1.5.1`）的 **GNU GPL v3.0 only 衍生修改版**（修改日期：2026-11）。项目完整保留原作者 `yuhuan-dev` 的版权声明、完整 Git 提交历史与 GPL-3.0 开源协议，并在此基础上开放以下核心交互与视觉创新。
+<img src="assets/showcase/02-topbar-and-popover.png" alt="顶栏液态玻璃双胶囊与冰曜液态玻璃下拉全景面板" width="100%" />
 
-<a id="1-四张核心实拍图"></a>
+- **方案 A · 顶栏液态玻璃双胶囊**：左侧独立「运行中」胶囊亮起通透冰蓝玻璃与声纳波纹圆点；右侧 5 槽额度胶囊（`G周 | G5h | C周 | C5h | 上下文`）采用高对比纯白字体、去掉冗余 `%`，配合蓝 → 琥珀 → 红连续渐变圆环一眼洞悉余量。
+- **方案 ① · 冰曜液态玻璃下拉浮层**：`20px` 苹果大圆角外框 + `14px` 同心微玻璃内卡 + `0.75px` 顶部折射高光棱 + 独立 GPU 合成层零频闪，全面覆盖悬停速览、点击展开面板与多会话实时看板。
+- **Apple 风格 7 段 / 5 段重置倒计时条**：将周限（7 段）与 5 小时（5 段）重置倒计时化为细长圆角分段进度条，冷蓝/临近翠绿语义色让你无需读字、余光即知重置进度。
 
-### 1. 四张核心实拍图
+---
+
+### 2. 侧栏任务四态液态玻璃呼吸灯 × 暖金琥珀定位柱
+
+<img src="assets/showcase/03-sidebar-liquid-glass.png" alt="侧栏任务四态液态玻璃呼吸灯与暖金琥珀定位柱" width="100%" />
+
+- **正交双信号体系，永不互相遮盖**：**柔边净蓝液态玻璃**代表任务思考/完成未读，**左侧 `3px` 暖金琥珀光柱 + `0.5px` 极细暖金发丝外轮廓**代表当前选中行——即使正在思考中选中，依然清晰可辨。
+- **全状态闭环与原生未读联动**：后台思考中呼吸闪烁（保留右侧转圈） → 思考完成静谧定格液态蓝 + 发光小蓝点 → 点击进入已读平滑退潮；全面兼容 Antigravity 原生未读及右键 **「标为未读 / 标为已读」**，绝不出现双蓝点。
+
+---
+
+### 3. 暖金亮丝输入框、苹果同心圆角模型选择器与切工水晶
+
+<img src="assets/showcase/04-composer-model-crystal.png" alt="暖金琥珀亮丝输入框、同心圆角模型菜单、星空滑块与切工水晶" width="100%" />
+
+- **单道 `0.6px` 暖金琥珀亮丝**：主输入框外框、左下角模型触发胶囊与模型大弹窗三处统一极细暖金发丝轮廓，在深空冷调背景衬托下呈现出精致的贵金属质感。
+- **苹果同心圆角 + 选中冰蓝微光**：外框 `18px` → 推理滑块卡片 `14px` → 模型选项行 `12px`，当前激活模型亮起通透冰蓝微光；彻底修复中文 `极高` 底部被裁切与右下角 `⚡ 极速` 偏暗发灰问题。
+- **星空推理滑块 & 折射切工水晶**：内置星空推理等级滑块并支持跨模型记忆，Orchestrator 模式自动切换折射切工水晶条（已彻底精简移除厚重的 3D 元素周期表与迷你元素键帽）。
+
+---
+
+### 4. 极夜北极光丝幕、88% 冷调纯柔雾与苹果流光刻度尺
+
+<img src="assets/showcase/05-nordic-mist-and-ruler.png" alt="极夜北极光丝幕、88% 冷调纯柔雾与方案 A 苹果流光刻度尺" width="100%" />
+
+- **方案 ④ · 极夜北极光丝幕（零字母 · 零水波纹 · 零 WebGL2 占用）**：彻底移除旧版 ASCII 字母点阵水波与僵硬点击圈，改用双层纯 GPU 合成冷青蓝丝幕 + 28 颗边缘针尖微星（`<= 1.2px`，自动避开正文阅读区），保留 3D 阻尼视差与流式/失焦自动休眠。
+- **底部 `88%` 纯冷柔雾极光**：关闭着色器里杂乱的斜点网（`halftone`），将高度收敛至贴底 `24%` 并提纯为冰蓝 × 极光青 × 幽靛柔雾，与顶部极夜丝幕上下呼应。
+- **方案 A · 苹果流光刻度尺**：将对话左侧微小难点的圆点升级为带 `28px` 隐形大热区的精密刻度尺，逢 5 轮自动加长里程碑刻度，悬停弹簧伸长亮起冰蓝流光并弹出消息预览卡。
+
+---
+
+### 5. 跨重启全屏《羽翼余晖》 × 每轮实测额度扣减账本
+
+<img src="assets/showcase/06-afterglow-and-turn-ledger.png" alt="跨重启全屏羽翼余晖仪式感与每轮实测额度扣减账本" width="100%" />
+
+- **跨重启全屏《羽翼余晖》仪式感**：5 小时配额回满时触发**冰蓝双翼光辉**，周限回满时触发**极光紫双翼光辉**，光辉从顶栏胶囊最亮处向整个 Antigravity 窗口柔和铺展渐暗；支持彻底退出 App 重启后自动检测满血补播，播完前端回执落盘绝不重复乱闪。
+- **每轮实测额度扣减账本（`TurnQuotaLedger`）**：每轮 AI 回答结束后在下方自动呈现 3 行精炼账单，拆解 `[主控]` / `[子代理]` / `[压缩]` 模型调用分布、对应额度池真实扣减（自动追踪 5–45 秒服务端延迟上报并拦截跨账号/重置基准跳变）以及本轮上下文净变化。
+
+---
+
+### 6. 全 App 苹果原装字体与 1.5s 自动热重载
+
+<img src="assets/showcase/07-typography-and-hotreload.png" alt="全 App 苹果原装字体、1.5s 自动热重载与单插件双核架构" width="100%" />
+
+- **全 App 统一 macOS 苹果原装字体**：移除原本的 `Google Sans` 与 `Newsreader`，将对话正文、标题、侧栏、模型菜单、输入框、设置页、顶栏胶囊及下拉浮层全部统一为 **`SF Pro Display / Text + 苹方（PingFang SC）`** + 等宽对齐数字（`tabular-nums`），代码块默认 **`SF Mono`**。
+- **双侧栏内置 1.5s 零闪白热重载（Hot Reload）**：`nocturne-flux` 与 `panel` 守护均内置 `450ms` 防抖源码签名监测（排除 `config.json` 与日志），后续拉取或修改代码后 1–2 秒内自动无感刷新全窗口，告别反复手动「禁用 → 启用」。
+
+---
+
+## 多客户端与完整面板实拍
 
 <table>
   <tr>
-    <td align="center">
-      <img src="assets/composer-quota-bar.png" alt="输入框常驻 6 槽额度栏实拍" width="100%" />
+    <td align="center" width="50%">
+      <img src="assets/preview.png" alt="Antigravity 2.0 桌面端四标签完整监控面板" width="100%" />
       <br />
-      <b>① 输入框常驻 6 槽额度栏（实时多色圆环）</b>
+      <b>Antigravity 2.0 桌面端 · 四标签完整监控面板</b>
       <br />
-      <sub>无需切到 Usage 设置页：一排直观呈现 <code>G周 72%</code> | <code>G5h 10%</code> | <code>C周 49%</code> | <code>C5h 100%</code> | <code>A周 90%</code> | <code>上下文 67%</code>，余量越少圆环越红，一眼识别瓶颈</sub>
+      <sub>实时概览 · 用量统计 · 调用明细 · 偏好设置</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="assets/ide-preview.png" alt="Antigravity IDE 顶栏胶囊与悬停速览" width="100%" />
+      <br />
+      <b>Antigravity IDE · 顶栏胶囊与悬停浮层</b>
+      <br />
+      <sub>原生融入工作台顶栏，零修改 <code>app.asar</code></sub>
     </td>
   </tr>
   <tr>
-    <td align="center">
-      <img src="assets/turn-usage-card.png" alt="对话流每轮回答底部内联用量摘要卡实拍" width="100%" />
+    <td align="center" width="50%">
+      <img src="assets/cli-preview.png" alt="Antigravity CLI 原生底部 statusLine 胶囊" width="100%" />
       <br />
-      <b>② 对话流每轮回答底部内联用量摘要卡（模型分身 · 额度扣减 · 上下文增减）</b>
+      <b>Antigravity CLI (<code>agy</code>) · 24-bit ANSI 底栏</b>
       <br />
-      <sub>每一次回答结束后在正下方自动生成本轮专属账单：清晰拆解 <code>[主控]</code> / <code>[执行]</code> / <code>[子代理]</code> / <code>[压缩]</code> 模型调用次数与占比、对应额度池真实扣减（如单独使用 Argon 时仅扣减 <code>A周 -13.1%</code>）以及本轮上下文净变化（如自动压缩后 <code>本轮 -31.2%</code>）</sub>
+      <sub>终端单行透明实时速率、首字延迟与上下文占比</sub>
     </td>
-  </tr>
-  <tr>
-    <td align="center">
-      <img src="assets/composer-live-sessions.png" alt="点击左侧指示器联动实时运行会话浮窗" width="100%" />
+    <td align="center" width="50%">
+      <img src="assets/analytics.png" alt="历史用量统计与模型分布" width="100%" />
       <br />
-      <b>③ 实时运行会话浮窗联动（底栏常驻不遮挡）</b>
+      <b>历史用量统计与缓存命中分析</b>
       <br />
-      <sub>悬停或点击左侧「1 运行中」在输入框正上方展开当前生成速度（<code>18.9 t/s</code>）、占比与实时推理阶段，底部 6 槽额度圆环始终可见</sub>
-    </td>
-  </tr>
-  <tr>
-    <td align="center">
-      <img src="assets/composer-hover-gradient.jpg" alt="悬停速览卡与底部圆环颜色和排序完全同步" width="82%" />
-      <br />
-      <b>④ 悬停速览卡 · 官方排序 + 剩余量条 + 双端同步渐变</b>
-      <br />
-      <sub>上方「可用额度」卡片严格对齐官方 Usage 顺序（Gemini 周/5h → Claude & GPT 周/5h → Argon 周），进度条长度与颜色和下方 5 个小圆环完全一致</sub>
+      <sub>支持今日 / 7天 / 30天 / 自定义区间与客户端归因</sub>
     </td>
   </tr>
 </table>
 
-<a id="2-输入框底部-6-槽常驻额度栏"></a>
-
-### 2. 顶栏 / 输入框常驻双池全量额度栏（`v1.6.0` 已适配最新双池体系）
-
-相比上游原版只包含旧版单一配额提示、缺乏细粒度多池直观呈现，本版本重构了胶囊配额槽位与模型阵容适配：
-
-- **统一适配最新「2 大池 · 4 项限额 + 上下文」**：随 Antigravity 2026-11-24 模型调整（Argon 合并回 Gemini 池、`Gemini 4 Neon` 全面上线），自动下线已失效的 `argon_weekly` (`A周 --%`)，一排直观显示 **`G周 | G5h | C周 | C5h | 上下文`**（支持 `MAX_TOPBAR_SLOTS = 6` 自定义扩展），全面支持停靠在顶部标题栏（`dual`）或底部输入框（`composer`）。
-- **迷你圆形进度环 + 解除 `52px` 截断**：为 `G周`、`G5h`、`C周`、`C5h` 在百分比左侧嵌入与上下文指示器同款的 SVG 圆形进度环，并移除原版 `.wm-seg-quota` 的 `width: 52px` 裁切限制，彻底消除 `100%` 变成 `1...` 的省略号问题。
-- **全模型识别无盲区**：完整覆盖 `Gemini 4 Neon`（`M532`~`M535` 四档思考枚举）、`Gemini 4 Carbon`、`Gemini 4 Hydrogen`、`Orchestrator Gemini 4 Carbon High` 与 `Claude Opus/Sonnet 5.5`、`GPT-OSS 120B`。
-
 <details>
-<summary>最新双池 5 槽配置参考（支持顶栏 dual 或输入框 composer 挂载）</summary>
+<summary>查看更多子标签页与输入框停靠模式实拍</summary>
 
-```json
-{
-  "windowMountMode": "dual",
-  "enableWindowOverlay": true,
-  "topbarCapsuleSlots": [
-    "gemini_weekly",
-    "gemini_5h",
-    "claude_weekly",
-    "claude_5h",
-    "context"
-  ]
-}
-```
+<table>
+  <tr>
+    <td align="center" width="33.3%">
+      <img src="assets/context.png" alt="实时概览与 10 通道上下文" />
+      <br />
+      <b>实时概览与上下文拆解</b>
+    </td>
+    <td align="center" width="33.3%">
+      <img src="assets/subagents.png" alt="调用明细与子代理归并" />
+      <br />
+      <b>调用明细与子代理</b>
+    </td>
+    <td align="center" width="33.3%">
+      <img src="assets/composer-quota-bar.png" alt="输入框底部停靠模式" />
+      <br />
+      <b>输入框停靠模式</b>
+    </td>
+  </tr>
+</table>
 
 </details>
 
-<a id="3-剩余量优先--蓝橙黄红连续渐变"></a>
+---
 
-### 3. 剩余量优先 + 蓝→橙黄→红连续渐变
+## 连续蓝 → 琥珀 → 红余量色语义
 
-为了在对话过程中不用看文字也能凭余光感知“还能用多少”，我们对进度条与色带逻辑做了整体重设计：
+顶栏圆环与下拉面板进度条共用 [`resolveQuotaRemainingColor()`](sidecars/panel/src/core/formatters.js) 连续 5 锚点插值：
 
-- **进度条长度直接表示「剩余量」**：
-  - 上游原版进度条绑定的是“已用比例”（余 100% 时几乎是空条），本版本在 [`QuotaPoolsWidget.js`](sidecars/panel/src/components/widgets/QuotaPoolsWidget.js) 中改绑 `remainingPct`：**剩余 100% 即满格，剩余越少条越短**。
-  - 右侧文字同步精简为只展示剩余百分比（`{reset} · 剩余 {rem}%`），去掉冗余的 `已用 ...`，与官方 Usage 面板及圆环百分比口径一致。
-- **连续 RGB 插值渐变（告别生硬跳变）**：
-  - 共享核心 [`resolveQuotaRemainingColor()`](sidecars/panel/src/core/formatters.js) 按剩余百分比在 5 个锚点之间连续线性插值，并同步驱动卡片横向进度条（`--fill-bg`）与输入框 5 个额度小圆环（`--ring-color`）：
-
-| 剩余配额 | 对应十六进制色值 | 视觉含义 |
+| 剩余额度 | 十六进制色值 | 视觉语义 |
 | :---: | :---: | :--- |
-| **100%** | `#3b82f6` | 纯正主题蓝：额度满格充裕（对应上方 `C5h ○ 100%`） |
-| **75%** | `#4e8ff7` | 柔和亮蓝：消耗初期，状态健康（对应上方 `G周 ○ 72%`、`A周 ○ 90%`） |
-| **50%** | `#f59e0b` | 琥珀橙黄：已消耗过半，提醒留意节奏（对应上方 `C周 ○ 49%`） |
-| **25%** | `#f97316` | 鲜明橙红：余量偏低，建议关注重置倒计时 |
-| **0%** | `#ef4444` | 警示正红：即将见底，需要换池或等待重置（对应上方 `G5h ○ 10%`） |
-
-- **上下文圆环独立清晰**：最右侧的上下文占用圆环（如 `○ 67%`）保留原版独立色阶逻辑，与左侧 5 个模型额度环互不混淆。
-
-<a id="4-对话流每轮回答底部内联用量摘要卡"></a>
-
-### 4. 对话流每轮回答底部内联用量摘要卡
-
-在同一个长对话中连续提问数十次时，传统监控面板只能看到“全局累计”或密密麻麻的单步表格，很难一眼看出**“刚刚这一次提问到底调了哪些幕后模型、扣了我多少额度”**。为此我们新增了 [`TurnUsageCardWidget.js`](sidecars/panel/src/components/widgets/TurnUsageCardWidget.js)，在聊天流每一次已完成的 AI 回答正下方内联挂载三层高密度用量摘要卡：
-
-<p align="center">
-  <img src="assets/turn-usage-card.png" alt="每轮回答底部内联用量摘要卡" width="96%" />
-</p>
-
-- **第一层 · 轮次定位与总耗时**：
-  - 左侧显示真实对话轮次与完成时间（如 `#第30轮 · 完成于 01:12`），右侧汇总本轮后台工具链与推理共经历了多少步及总耗时（如 `共 38 步 · 总耗时 17m 24s`）。
-- **第二层 · 本轮模型角色与额度池拆解（揭开黑盒路由）**：
-  - 自动将本轮所有调用按 **角色标签**（蓝色 `[主控]`、绿色 `[执行]`、紫色 `[子代理]`、琥珀色 `[压缩]`）与 **所属额度池**（`[Gemini池]`、`[Claude/GPT池]`）归并排序。
-  - 直观展示每个模型的调用次数、吞吐 Token 总量及本轮占比（兼容 `Gemini 4 Neon`、`Gemini 4 Carbon`、`Orchestrator Gemini 4 Carbon High` 与 `worker-agy-hydrogen`）。
-- **第三层 · 本轮真实额度扣减与上下文净变化（带跨重置周期校准）**：
-  - **额度扣减**：严格按照本轮实际调用的模型所属额度池与当前周期容量精确计算百分比扣减（Google 全系统一扣减 `G5h | G周`，第三方模型统一扣减 `C5h | C周`）；并内置跨配额重置周期校验与 `usedPct` 上限保护，确保新周期刚重置时旧历史轮次数值不会虚高。当前总剩余百分比直接看上方/下方常驻额度胶囊，上下分工明确、零重复信息。
-  - **上下文净增减**：右侧展示本轮对话带来的主上下文窗口变化百分比（普通轮次显示如 `本轮 +4.8%`，当本轮触发自动上下文压缩释放空间时则直观显示负向释放量如 `本轮 -31.2%`）。
-- **虚拟滚动 (`trajectorySlice`) 精确对齐 & 流式生成防闪烁**：
-  - 通过读取宿主 DOM 节点的 React Fiber `container.steps[].metadata.createdAt` 时间戳与后端 `recentSteps` 精确匹配真实轮次序号，即使在数十轮长对话中上下滚动触发虚拟列表分页卸载/重挂载，轮次编号也绝不错位；当前正在流式输出的回答自动抑制挂载，回答完成后立即平滑呈现。
-
-### 相对上游原版的完整改进清单
-
-| 维度 | 上游原版 (`yuhuan-dev/antigravity-usage-monitor`) | 本定制增强版 (`tiantutu798-bit/Gemini` `v1.6.0`) |
-| :--- | :--- | :--- |
-| **每轮对话内联账单** | 无内联统计，需手动打开面板翻查单步表格，无单轮额度扣减换算 | **每次回答正下方自动挂载三层摘要卡**：展示 `[主控]/[执行]/[子代理]/[压缩]` 模型明细、**双池真实扣减 (`G5h / G周 / C5h / C周`)**（带跨重置周期保护）与 **本轮上下文净增减** |
-| **最新模型与配额池** | `MODEL_PLACEHOLDER_M537` 易误判、缺 Neon 档位，未及时下线废弃 `A周` 死槽 | **完整收录 `Gemini 4 Neon` (`M532`~`M535`) 与新版 `Orchestrator Gemini 4 Carbon High`**；自动剔除失效 `argon_weekly`，对齐最新 **Gemini + Claude & GPT 双池** |
-| **胶囊槽位与圆环** | 最多 5 项纯文字，长项易触发 `52px` 截断 | **支持最多 6 槽扩容**，4 路官方限额配齐同款 SVG 迷你圆环且永不截断 |
-| **可用额度排序** | `Gemini → Argon → Claude & GPT`，组内 `5h` 在上、`周限` 在下 | **对齐官方 Usage**：`Gemini → Claude & GPT → Argon`，组内 **`周限` 在上、`5h` 在下** |
-| **进度条与右侧文案** | 进度条按「已用比例」递增，文案同时显示已用与剩余 | 进度条直接展示 **「剩余比例」**，右侧精简为 **`剩余 XX.X%`** |
-| **色彩预警机制** | 固定蓝 + 70%/85% 两档硬切换；底部文字圆环样式不统一 | **蓝 (`#3b82f6`) → 橙黄 (`#f59e0b`) → 红 (`#ef4444`) 连续渐变**，横条与 5 个圆环双端实时同步 |
-| **模型归类准确度** | 部分新版 placeholder 未收录或 `Orchestrator` 标识误归类 | 补全 [`pricing-catalog.json`](pricing-catalog.json) (`v2026.11.24.1`) 与识别规则，准确识别 **`Gemini 4 Neon` / `Orchestrator (Neon/Carbon)`** |
-| **macOS 2.33.0+ 启动** | 裸启动缺失 `--remote-debugging-port` 时需手动重拉 | 新增受保护的 `autoRelaunchDebug`，通过外部终端重拉并 **确认额度栏挂载成功后再等 3 秒自动关窗** |
-| **插件清单名称** | 英文默认名称 | [`plugin.json`](plugin.json) 本地化显示名为「**用量与额度监控**」 |
-
----
-
-## 功能
-
-- **实时指标与版面编排**：统计单步输出速度（`tok/s`）、首字延迟（`TTFT`）、会话平均速度、单步/累计费用、缓存命中率、最紧缺配额与已用 Token；可在设置中从 9 项指标中自由勾选并拖拽排序（默认展示 4 项），并调整实时监控各模块顺序。
-- **10 类上下文窗口构成**：展示最近一次请求的上下文占比，按占用列出模型回复、工具结果、用户消息、子代理通知、压缩摘要、系统提示词、系统工具、MCP 工具、Skill 与用户规则，支持在主代理与任意子代理之间切换查看。
-- **配额池监控与过期提示**：追踪 `Gemini`、`Gemini 4 Argon`、`Gemini 4 Carbon` 与 `Claude & GPT` 配额池的 5 小时及每周余量、重置倒计时与周期累计用量；上游接口暂未返回新数据时保留缓存余量并显示陈旧提示。
-- **主/子代理联动与多会话管理**：按时间归并展示主代理与各子代理调用步骤（也可按单一代理过滤），支持可选轮次分组导轨与运行中子代理卡片原地展开，并在顶栏切换最近会话。
-- **调用明细与自定义 Token 格式**：包含「按步查看」与「按模型汇总」（含多模型拟合图）；支持增删与排序 2–14 列、独立开关速度分段配色，除预设的 `上下文 / 思考 / 正文` 和 `输入 / 输出 / 缓存` 外，可通过 `context:new:cache`、`in:out:cache` 等语法自定义 Token 组合展示。
-- **历史用量与来源统计**：按今天、1 天、7 天、14 天、30 天、全部或自定义起止日期时间统计总 Token、新输入与缓存读取节省金额、输出/思考拆分、按小时/按天趋势折线图、模型排行、客户端来源（App / IDE / CLI）与月度柱状图。
-- **多端胶囊与悬浮速览**：支持 Antigravity 2.0 顶栏/输入框停靠胶囊与右侧辅助栏、Antigravity IDE 顶栏/输入框胶囊、Antigravity CLI（`agy`）单行 24-bit ANSI `statusLine` 与独立 Web 页面；支持自定义 1–6 个胶囊指标槽位、悬停速览卡片内容以及自动适宽（或 `440~1080 px` 固定宽度）。
-- **不修改 `app.asar`**：桌面端与 IDE 的胶囊挂载及上下文请求改写均在运行时通过本地 CDP 内存注入完成（IDE 首次启用时仅向 `~/.antigravity-ide/argv.json` 写入 `"remote-debugging-port": "0"`，保留注释与原有配置），不触碰宿主安装包与 `app.asar`。
-- **按模型设置上下文窗口**：支持按模型系列（跨思考档位）统一指定上下文上限或跟随宿主默认；桌面端与 IDE 在请求层生效，CLI 通过环境变量 `AGY_CLI_AUTO_COMPACT_OVERRIDE` 控制。
-- **外观定制、离线读取与云端同步**：提供简体中文 / English / 自动跟随宿主语言、`sm / md / lg / xl` 字号、6 种主题强调色（含跟随宿主主题）；离线支持直读 CLI SQLite + WAL、`annotations/*.pbtxt`、`transcript.jsonl` 与 `.deep_stats_cache.json`；内置 GitHub [`pricing-catalog.json`](pricing-catalog.json) 同步、压缩步骤模型推断、面板内更新（手动 / 自动 / 关闭）及缓存重建与配置重置。
-
----
-
-## 截图
-
-### 桌面端总览与更多场景
-
-<table>
-  <tr>
-    <td align="center">
-      <img src="assets/preview.png" alt="Antigravity Usage Monitor 桌面端胶囊与弹窗总览" width="100%" />
-      <br />
-      <b>Antigravity 2.0 桌面端总览</b>
-      <br />
-      <sub>顶部/输入框悬浮胶囊与点击展开的完整四标签监控弹窗</sub>
-    </td>
-  </tr>
-  <tr>
-    <td align="center">
-      <img src="assets/ide-preview.png" alt="Antigravity IDE 顶栏胶囊与悬浮速览" width="100%" />
-      <br />
-      <b>Antigravity IDE</b>
-      <br />
-      <sub>顶栏悬浮胶囊与速览浮窗，显示当前步骤费用、上下文占用与配额状态</sub>
-    </td>
-  </tr>
-  <tr>
-    <td align="center">
-      <img src="assets/cli-preview.png" alt="Antigravity CLI 原生底部 statusLine 胶囊" width="100%" />
-      <br />
-      <b>Antigravity CLI (<code>agy</code>)</b>
-      <br />
-      <sub>终端底栏单行 24-bit ANSI 无背景色 <code>statusLine</code>，显示活跃会话数、输出速率、首字延迟与上下文占比</sub>
-    </td>
-  </tr>
-</table>
-
-### 面板标签页
-
-<table>
-  <tr>
-    <td align="center" width="33.3%">
-      <img src="assets/context.png" alt="实时监控与上下文窗口" />
-      <br />
-      <b>实时监控</b>
-      <br />
-      <sub>输出速率、首字延迟、10 类上下文明细、配额池与运行中任务</sub>
-    </td>
-    <td align="center" width="33.3%">
-      <img src="assets/analytics.png" alt="历史用量与趋势统计" />
-      <br />
-      <b>用量统计</b>
-      <br />
-      <sub>Token 汇总、缓存命中率、趋势曲线与分模型用量排行</sub>
-    </td>
-    <td align="center" width="33.3%">
-      <img src="assets/subagents.png" alt="主代理与子代理调用明细" />
-      <br />
-      <b>调用明细</b>
-      <br />
-      <sub>按步列出代理归属、模型、速率、首字延迟、Token 构成与费用</sub>
-    </td>
-  </tr>
-</table>
+| **100%** | `#3b82f6` | 纯净主蓝 —— 满额充裕 |
+| **75%** | `#4e8ff7` | 柔和晴蓝 —— 轻度使用，状态健康 |
+| **50%** | `#f59e0b` | 暖调琥珀 —— 已消耗约一半 |
+| **25%** | `#f97316` | 鲜明橘橙 —— 余量偏低，留意分段重置条 |
+| **0%** | `#ef4444` | 警戒绯红 —— 额度见底 |
 
 ---
 
 ## 客户端支持
 
-| 客户端 / 运行环境 | 状态胶囊 / 底栏 | 监控面板 | 离线 SQLite 与日志读取 | 按模型上下文限制 | 修改 `app.asar` |
+| 客户端 / 运行环境 | 状态胶囊 / 底栏 | 光学美化套件 | 离线 SQLite 与日志 | 按模型上下文限制 | 修改 `app.asar` |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| **Antigravity 2.0 桌面端** | 顶栏 / 输入框停靠 | 悬浮窗 + 右侧辅助栏 | 支持 | 请求级重写钩子 | 否 |
-| **Antigravity IDE** | 顶栏 / 输入框停靠 | 点击胶囊展开面板 | 支持 | 请求级重写钩子 | 否 |
-| **Antigravity CLI (`agy`)** | 终端底栏 `statusLine` | 独立 Web (`--port`) | 支持（`node:sqlite` + `.pbtxt`） | `AGY_CLI_AUTO_COMPACT_OVERRIDE` | 否 |
-| **无头服务器 / SSH 远程** | 终端底栏 `statusLine` | SSH 隧道 / `--token` Web | 支持 | `AGY_CLI_AUTO_COMPACT_OVERRIDE` | 否 |
-
-> [!NOTE]
-> 在 **Antigravity IDE** 中首次启用插件时，后台会通过零工具开销的 MCP 保活入口（不消耗上下文 Token）向 `~/.antigravity-ide/argv.json` 写入 `"remote-debugging-port": "0"`（保留原有注释与配置项）。首次启用后需重启一次 IDE，顶栏胶囊才能正常挂载。
+| **Antigravity 2.0 桌面端** | 顶栏 / 输入框停靠 | 全套 Nocturne Flux | 支持 | 请求级重写钩子 | 否 |
+| **Antigravity IDE** | 顶栏 / 输入框停靠 | 扩展面板主题同步 | 支持 | 请求级重写钩子 | 否 |
+| **Antigravity CLI (`agy`)** | 终端底栏 `statusLine` | — | 支持（`node:sqlite` + `.pbtxt`） | `AGY_CLI_AUTO_COMPACT_OVERRIDE` | 否 |
+| **无头服务器 / SSH 远程** | 终端底栏 `statusLine` | — | 支持 | `AGY_CLI_AUTO_COMPACT_OVERRIDE` | 否 |
 
 ---
 
 ## 安装
 
-插件目录名需保持为 `usage-monitor`，**无需运行 `npm install`**。
+插件目录名请保持为 `usage-monitor`，**无需运行 `npm install`**。
 
-### 方式一：Git 克隆
-
-```powershell
-# Windows PowerShell
-git clone https://github.com/tiantutu798-bit/Gemini-Nocturne-Flux.git "$env:USERPROFILE\.gemini\config\plugins\usage-monitor"
-```
+### 方式一：Git 克隆（推荐）
 
 ```bash
 # macOS / Linux
 git clone https://github.com/tiantutu798-bit/Gemini-Nocturne-Flux.git ~/.gemini/config/plugins/usage-monitor
 ```
 
-也可以直接在 Antigravity 对话中执行：
-
-```text
-把 https://github.com/tiantutu798-bit/Gemini-Nocturne-Flux 克隆到 ~/.gemini/config/plugins/usage-monitor 并启用插件
+```powershell
+# Windows PowerShell
+git clone https://github.com/tiantutu798-bit/Gemini-Nocturne-Flux.git "$env:USERPROFILE\.gemini\config\plugins\usage-monitor"
 ```
 
 ### 方式二：下载源码压缩包
 
-下载 [`main.zip`](https://github.com/tiantutu798-bit/Gemini/archive/refs/heads/main.zip)，解压到 `~/.gemini/config/plugins/` 下并将解压后的文件夹名重命名为 `usage-monitor`（完整路径为 `~/.gemini/config/plugins/usage-monitor`）。
-
-<details>
-<summary>Windows PowerShell 下载与解压命令</summary>
-
-```powershell
-$pluginsDir = "$env:USERPROFILE\.gemini\config\plugins"
-New-Item -ItemType Directory -Path $pluginsDir -Force | Out-Null
-Invoke-WebRequest -Uri "https://github.com/tiantutu798-bit/Gemini/archive/refs/heads/main.zip" -OutFile "$env:TEMP\Gemini-main.zip"
-Expand-Archive -Path "$env:TEMP\Gemini-main.zip" -DestinationPath $pluginsDir -Force
-Remove-Item -Path "$pluginsDir\usage-monitor" -Recurse -Force -ErrorAction SilentlyContinue
-Rename-Item -Path "$pluginsDir\Gemini-main" -NewName "usage-monitor"
-```
-
-</details>
+下载 [`main.zip`](https://github.com/tiantutu798-bit/Gemini-Nocturne-Flux/archive/refs/heads/main.zip)，解压至 `~/.gemini/config/plugins/` 并将文件夹重命名为 `usage-monitor`。
 
 ---
 
-## 使用方式
+## 使用与外观定制
 
-1. 打开左侧边栏 **Customizations → Installed**，找到 `usage-monitor` 并开启。
-2. **Antigravity 2.0 桌面端**：
-   - 主窗口右上角挂载悬浮胶囊（**悬停**查看速览，**左键**打开四标签面板，**右键**强制刷新），同时可在右侧辅助栏打开「用量监控」。
-3. **Antigravity IDE**：
-   - 首次启用后**重启一次 Antigravity IDE**，保持挂载方式为「双栖挂载」，点击顶栏胶囊即可打开面板。
-4. **Antigravity CLI (`agy`) 底部胶囊**：
-   - 检测到 `~/.gemini/antigravity-cli` 时自动写入原生 `statusLine` 配置（保留已有自定义 `statusLine.command`），在终端底栏单行显示当前活跃状态、输出速率、首字延迟与上下文占比（如 `● 1 运行中   38.1 t/s | 0.85s | ◎ 17%`）。
-   - 可在 `agy` 中通过 `/statusline` 或在面板 **偏好设置 → 界面编排 → 挂载胶囊** 开关及调整显示顺序。
-5. **独立 Web 服务（纯终端 / 远程服务器）**：
+1. 打开 Antigravity 左侧边栏 **Customizations → Installed**，开启 `usage-monitor`（`用量与额度监控`）。
+2. **外观开关热调**：打开 **设置 → 外观**，滑至底部展开「**Nocturne Flux · 墨曜流光**」，可直接微调极夜北极光丝幕浓度、侧栏呼吸灯风格、苹果流光刻度尺、推理滑块与代码字体，改完即刻生效。
+3. **远程 / 独立 Web 服务**：
 
 ```bash
-# 1. 在远程服务器上启动（默认监听 127.0.0.1:8787）
+# 启动本地独立面板（默认监听 127.0.0.1:8787）
 node ~/.gemini/config/plugins/usage-monitor/sidecars/panel/standalone.mjs --port 8787
 
-# 2. 本地端口转发后，浏览器访问 http://localhost:8787
+# SSH 端口转发后本地访问 http://localhost:8787
 ssh -L 8787:127.0.0.1:8787 user@your-server
 ```
 
 <details>
-<summary>独立 Web 命令行参数、随 agy 自动启动与非回环令牌校验</summary>
+<summary>更新方式、模型价格表与数据持久化说明</summary>
 
-- **随 `agy` 自动启动**：设置环境变量 `USAGE_MONITOR_STANDALONE_PORT=8787`，或在 `~/.gemini/antigravity-cli/sidecar_data/usage-monitor/panel/data/settings.json` 中添加 `"standalonePort": 8787`，插件随 MCP 进程启动时会自动拉起 Web 服务。
-- **非回环访问校验**：绑定 `0.0.0.0` 或局域网 IP 时必须提供 `--token <密钥>`（或环境变量 `USAGE_MONITOR_STANDALONE_TOKEN`），未设置令牌会拒绝启动。
-- **常用参数**：支持 `--data-dir`、`--app-data-dir`、`--gemini-dir`、`--ls-addr` 与 `--csrf-token`。
-- **离线数据读取**：在 `agy` 未运行的状态下，后台直接读取 `~/.gemini/antigravity-cli` 下的 `conversation_summaries.db`、`conversations/*.db`、`annotations/*.pbtxt` 与 `transcript.jsonl`，待 `agy` 启动后自动切换为实时 RPC 数据。
-
-</details>
-
----
-
-## 配置说明与计算口径
-
-<details>
-<summary>界面与字段配置（挂载方式、胶囊槽位、Token 组合格式、模型命名与上下文限制）</summary>
-
-- **挂载模式与浮窗宽度**：支持「双栖挂载（顶部栏 + 侧边栏）」、「输入框挂载」与「仅侧边栏」；悬浮窗默认使用「自动适配」（宽表格下在窗口范围内自动加宽），也可设置为 `440~1080 px` 固定宽度。
-- **胶囊槽位**：支持在 1 至 6 个指标间增删与排序（支持 Gemini / Claude & GPT / Argon 额度环与输出速度、首字延迟、上下文占用等指标），并可单独开关运行中会话指示器。
-- **调用明细与 Token 组合**：在「界面编排 → 调用明细字段」可分别开关主/子代理标识、对话轮次导轨（默认关闭）与输出速度多色分级（默认关闭）；Token 列默认显示 `上下文 / 思考 / 正文`，可切换至 `输入 / 输出 / 缓存` 预设（悬停显示美元分项），或使用 `context:new:cache`、`in:out:cache` 等自定义格式字符串。
-- **模型命名格式**：支持精简代号（如 `argon-4-high`）、原始模型 ID 与去前缀原始 ID（去掉 `gemini-` / `claude-` / `gpt-` 前缀并保留 `·压缩` 标记）三档；Orchestrator 系列支持单独设置。
-- **按模型设置上下文窗口**：在「其他 → 模型上下文设置」中为同一模型的各推理档位设置统一上限或「跟随宿主设置」。App / IDE 会在启动后作用于后续请求；CLI 通过 `AGY_CLI_AUTO_COMPACT_OVERRIDE` 控制。
-
-</details>
-
-<details>
-<summary>模型识别、压缩步骤推断与费用折算说明</summary>
-
-- **模型识别规则**：直接读取当前步骤的原始用量字段与对应生成记录，已记录的模型不会被后续推断覆盖。当上下文压缩步骤缺少模型字段时，按同一会话内「先向前、后向后，优先同提供方、再放宽匹配」的顺序推断用于展示与费用估算；无可推断来源时标注为「模型未知·压缩」。
-- **费用计算口径**：模型或价格项未匹配时，单步费用记为「待定」，Token 数量仍正常统计；汇总金额仅累加已确认单价的步骤。美元金额基于 [`pricing-catalog.json`](pricing-catalog.json) 中的公开 API 单价估算，仅供本地对比参考，不代表订阅配额扣减比例。
-- **升级校验与均速口径**：插件升级后会按原始轨迹重新校验旧缓存，同时保留既有 Token 与有效计时；压缩步骤在调用明细中展示完整请求 TPS，但不会计入会话平均生成速度与平均首字延迟。
-
-</details>
-
-<details>
-<summary>更新方式与本地数据目录</summary>
-
-- **面板内检查更新**：检测到 GitHub 新版本时，胶囊旁与面板顶栏会显示更新标记，点击后拉取更新并自动重载；可在 **偏好设置 → 其他** 选择「手动提示 / 自动更新 / 关闭」，或手动同步价格表。
-- **Git 手动更新**：
-  - Windows：`git -C "$env:USERPROFILE\.gemini\config\plugins\usage-monitor" pull --ff-only`
-  - macOS / Linux：`git -C ~/.gemini/config/plugins/usage-monitor pull --ff-only`
-  - 更新后在 **Customizations → Installed** 重新开关一次插件生效。
-- **数据目录**：缓存与设置保存在 `~/.gemini/antigravity/sidecar_data/usage-monitor/`（独立模式未指定 `ANTIGRAVITY_EXECUTABLE_DATA_DIR` 时存放在 `sidecars/panel/.data/`），升级插件不会清除历史记录。
+- **一键热更新**：执行 `git -C ~/.gemini/config/plugins/usage-monitor pull --ff-only` 后，内置 1.5s 自动热重载引擎将自动无缝加载最新界面，无需手动重启。
+- **模型阵容与价格表**：内置最新 [`pricing-catalog.json`](pricing-catalog.json)（`2026.12.23.2`），完整识别 `Gemini Neon`、`Gemini Carbon`、`Gemini Helium`、`Gemini Hydrogen`、`Orchestrator`、`Claude Opus/Sonnet 5.5` 与 `GPT-6.2/6.3`。
+- **数据隔离**：监控统计缓存存放在 `~/.gemini/antigravity/sidecar_data/usage-monitor/`，外观配置存放在 `sidecars/nocturne-flux/config.json`，升级绝不丢失历史账本与偏好设置。
 
 </details>
 
@@ -385,21 +231,21 @@ ssh -L 8787:127.0.0.1:8787 user@your-server
 
 ## 本地开发
 
-前后端代码采用纯 Node.js ESM 与原生 Web Components 编写，**无外部 npm 依赖**（建议使用 Node.js 22.5+ 以使用内置 `node:sqlite`）。
+全部模块采用纯 Node.js（建议 22.5+）与原生 Web Components 编写，**零第三方 npm 依赖**：
 
 ```bash
+# 1. 构建并运行用量监控面板全套测试（160 项）
 cd sidecars/panel
-
-# 修改 src/ 下源码后重新构建 app.js 与 styles.css
 npm run build
+npm test
 
-# 运行单元测试与回归测试
+# 2. 运行墨曜流光光学 UI 回归测试（17 项）
+cd ../nocturne-flux
 npm test
 ```
 
-## 参与贡献、鸣谢与开源协议
+## 开源协议与致谢
 
-欢迎提交 Issue 或 Pull Request。若修改了 `sidecars/panel/src/` 下的前端源码，请先执行 `npm run build` 重新生成产物，并确保 `npm test` 全部通过。
-
-- 上游原项目：[`yuhuan-dev/antigravity-usage-monitor`](https://github.com/yuhuan-dev/antigravity-usage-monitor)（`Copyright (C) 2026 yuhuan-dev`）
-- 本衍生修改版及全部新增/改动部分同样严格遵守 [GNU General Public License v3.0 only (GPL-3.0-only)](LICENSE) 开源协议。
+- 用量监控上游：[`yuhuan-dev/antigravity-usage-monitor`](https://github.com/yuhuan-dev/antigravity-usage-monitor)（`Copyright (C) 2026 yuhuan-dev`）
+- 光学流光上游：[`RMvdesi/obsidian-prism`](https://github.com/RMvdesi/obsidian-prism)（及 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) 所列全部 MIT 子组件）
+- 本整合衍生版严格遵循 **[GNU General Public License v3.0 only (`GPL-3.0-only`)](LICENSE)** 开源协议。
