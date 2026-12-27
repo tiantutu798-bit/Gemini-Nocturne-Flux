@@ -508,6 +508,71 @@ test('14. 侧栏任务 Apple 27 Liquid Glass 呼吸灯 & 完成未读三态（�
     assert.equal(rowB.getAttribute('data-nf-row-state'), 'done-unread', 'Selected row marked unread via context menu must stay blue glass');
     assert.equal(twDotB.getAttribute('data-nf-native-unread-dot'), '1');
     assert.ok(rowB.querySelector('.nf-sel-bar'), 'Selected marked-unread row must keep warm amber bar');
+
+    // 8) 主对话区交互自动标已读（滚动、点击正文、输入框打字）+ 原生未读静默防回弹 + 保护窗验证
+    const mainConv = mkEl('div', { 'data-testid': 'conversation-view', 'data-cascade-id': 'conv-fg-1' });
+    const msgBody = mkEl('div', {}, 'AI 回复正文内容');
+    const composer = mkEl('div', { 'data-testid': 'agent-input-box' });
+    const editor = mkEl('textarea');
+    composer.appendChild(editor);
+    mainConv.appendChild(msgBody);
+    mainConv.appendChild(composer);
+    rootBody.appendChild(mainConv);
+
+    const wheelHandler = listeners.get('wheel');
+    const pointerDownHandler = listeners.get('pointerdown');
+    const keydownHandler = listeners.get('keydown');
+    const inputHandler = listeners.get('input');
+    const ctxMenuHandler = listeners.get('contextmenu');
+    assert.equal(typeof wheelHandler, 'function');
+    assert.equal(typeof pointerDownHandler, 'function');
+    assert.equal(typeof keydownHandler, 'function');
+    assert.equal(typeof inputHandler, 'function');
+
+    // 8a) 在主对话区滚轮上下滑动 -> 当前选中行 B 立刻退潮已读，且宿主原生蓝点静默隐藏，再次 sync 不回弹
+    wheelHandler({ type: 'wheel', target: msgBody });
+    assert.equal(rowB.getAttribute('data-nf-row-state'), 'reading-out', 'Scrolling primary conversation must mark selected row as read');
+    assert.equal(twDotB.getAttribute('data-nf-native-dot-suppressed'), '1', 'Suppressed native unread dot must stay hidden');
+    ctl.sync({ s: true });
+    assert.notEqual(rowB.getAttribute('data-nf-row-state'), 'done-unread', 'Subsequent sync must not bounce back suppressed native unread');
+
+    // 8b) 右键当前行 B 点「标为未读」-> 立即解除压制重新亮蓝框，且 450ms 保护窗内不误消；超过保护窗后在输入框打字立刻消蓝
+    ctxMenuHandler({ target: titleB });
+    const menuMarkUnread = mkEl('button', { role: 'menuitem' }, '标为未读');
+    rootBody.appendChild(menuMarkUnread);
+    clickHandler({ target: menuMarkUnread, button: 0 });
+    ctl.sync({ s: true });
+    assert.equal(rowB.getAttribute('data-nf-row-state'), 'done-unread', 'Manual context menu mark-as-unread must lift suppression');
+    assert.equal(twDotB.hasAttribute('data-nf-native-dot-suppressed'), false);
+    // 保护窗内点击不误消
+    pointerDownHandler({ type: 'pointerdown', button: 0, target: editor });
+    assert.equal(rowB.getAttribute('data-nf-row-state'), 'done-unread', 'Must protect manual mark-as-unread during 450ms grace window');
+    // 过保护窗后在输入框开始敲字 -> 立刻已读退潮
+    fakeNow += 600;
+    keydownHandler({ key: 'a', target: editor });
+    assert.equal(rowB.getAttribute('data-nf-row-state'), 'reading-out', 'Typing in composer must mark selected row as read');
+
+    // 8c) 失焦完成未读（非原生，由插件记录 taskUnreadMap）后，切回主对话区左键点击正文即可消蓝，无需去点左侧栏
+    twDotB.remove();
+    menuMarkUnread.remove();
+    focused = false;
+    rightB.appendChild(mkEl('span', { 'data-testid': 'status-loading-spinner' }));
+    fakeNow += 1000;
+    ctl.sync({ s: true });
+    assert.equal(rowB.getAttribute('data-nf-row-state'), 'thinking');
+    rowB.querySelector('[data-testid="status-loading-spinner"]').remove();
+    fakeNow += 1300;
+    ctl.sync({ s: true });
+    assert.equal(rowB.getAttribute('data-nf-row-state'), 'done-unread');
+    focused = true;
+    // 纯修饰键 Shift 不误消
+    keydownHandler({ key: 'Shift', target: editor });
+    assert.equal(rowB.getAttribute('data-nf-row-state'), 'done-unread', 'Modifier-only key must not dismiss unread');
+    // 左键点击主对话正文 -> 立刻已读退潮 + 移除插件小蓝点
+    pointerDownHandler({ type: 'pointerdown', button: 0, target: msgBody });
+    assert.equal(rowB.getAttribute('data-nf-row-state'), 'reading-out', 'Clicking primary conversation body must mark selected row as read');
+    assert.equal(rowB.querySelector('.nf-task-done-dot'), null);
+    mainConv.remove();
   } finally {
     Date.now = origNow;
     ctl?.destroy?.();

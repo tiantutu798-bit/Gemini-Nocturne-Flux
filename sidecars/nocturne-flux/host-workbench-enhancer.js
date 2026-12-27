@@ -37,6 +37,7 @@
   const A_NF_ROW = 'data-nf-row-state';
   const A_NF_TIME_HIDE = 'data-nf-time-hidden';
   const A_NF_NATIVE_DOT = 'data-nf-native-unread-dot';
+  const A_NF_NATIVE_SUPPRESS = 'data-nf-native-dot-suppressed';
   const NF_DONE_DOT_CLS = 'nf-task-done-dot';
   const NF_SEL_BAR_CLS = 'nf-sel-bar';
   const NF_NATIVE_DOT_CLS_RE = /\bbg-(?:primary|blue|sky|cyan|indigo|accent|info)(?:-\d+|\/\d+)?\b/;
@@ -44,6 +45,8 @@
   const NF_RUN_DEBOUNCE_MS = 1100;
   const NF_FLASH_MS = 760;
   const NF_READOUT_MS = 380;
+  const NF_MANUAL_UNREAD_PROTECT_MS = 450;
+  const NF_MODIFIER_KEYS = new Set(['Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'Escape', 'Tab']);
   const NF_STOP_TID_RE = /(?:^|[^a-z])(?:stop|cancel|abort)(?:[^a-z]|$)/i;
   const NF_STOP_CAMEL_RE = /(?:^|[^a-zA-Z])(?:stop|cancel|abort)(?=[A-Z])|(?:Stop|Cancel|Abort)(?:[A-Z0-9_-]|$)/;
   const NF_STOP_LBL_RE = /(?:^|\b)(?:stop|cancel|abort)(?:\b|$)|停止|取消|中止/i;
@@ -1237,6 +1240,8 @@ const taskRunningMap = new Map(); // rowKey -> lastSeenRunningMs
 const taskUnreadMap = new Map();  // rowKey -> { at, requireClick }
 const taskFlashMap = new Map();   // rowKey -> expiresAtMs
 const taskReadOutMap = new WeakMap(); // row -> timerId
+const taskNativeReadSuppressMap = new Map(); // rowKey -> suppressedAt (用户已在主对话区浏览/输入消费该轮原生未读)
+const taskManualUnreadProtectMap = new Map(); // rowKey -> protectUntil (刚右键标为未读时的极短防误触窗口)
 let taskGlowExpiryTimer = 0;
 let lastContextMenuRowKey = '';
 
@@ -1437,6 +1442,7 @@ function syncRowDoneDot(row, show, nativeDotEl = null) {
   if (nativeDotEl && nativeDotEl.isConnected !== false) {
     for (const d of existingDots) d.remove();
     for (const t of qa(row, `[${A_NF_TIME_HIDE}]`)) ra(t, A_NF_TIME_HIDE);
+    ra(nativeDotEl, A_NF_NATIVE_SUPPRESS);
     setA(nativeDotEl, A_NF_NATIVE_DOT, '1');
     return;
   }
@@ -1535,7 +1541,63 @@ function clearAllSidebarTaskGlowDom() {
     for (const el of qa(doc, `[${A_NF_ROW}]`)) ra(el, A_NF_ROW);
     for (const el of qa(doc, `[${A_NF_TIME_HIDE}]`)) ra(el, A_NF_TIME_HIDE);
     for (const el of qa(doc, `[${A_NF_NATIVE_DOT}]`)) ra(el, A_NF_NATIVE_DOT);
+    for (const el of qa(doc, `[${A_NF_NATIVE_SUPPRESS}]`)) ra(el, A_NF_NATIVE_SUPPRESS);
   });
+}
+
+function isPrimaryConvInteractionTarget(targetEl) {
+  if (!targetEl || !isElementLike(targetEl)) return false;
+  if (cl(targetEl, `${S_SBR},aside,[data-side-panel-body],[role="menu"],[role="menuitem"],[data-testid="context-menu-popup"],${S_SUB_SC}`)) {
+    return false;
+  }
+  return Boolean(
+    cl(
+      targetEl,
+      `${S_CV},${S_VP},[data-testid="agent-input-box"],.surface-composer-card,[data-main-content-body],[contenteditable="true"],textarea`
+    )
+  );
+}
+
+function markActiveSelectedRowReadByConvActivity(targetEl) {
+  if (!isTaskGlowEnabled() || !doc?.querySelectorAll || !isPrimaryConvInteractionTarget(targetEl)) return false;
+  const rows = qa(doc, S_SBR);
+  let activeRow = null;
+  for (const r of rows) {
+    if (isSidebarRowSelected(r)) {
+      activeRow = r;
+      break;
+    }
+  }
+  if (!activeRow || activeRow.isConnected === false) return false;
+  if (ga(activeRow, A_NF_ROW) === 'thinking' || isSidebarRowDomRunning(activeRow)) return false;
+
+  const key = resolveSidebarRowTaskKey(activeRow);
+  const now = Date.now();
+  if (key) {
+    const protectUntil = taskManualUnreadProtectMap.get(key) || 0;
+    if (protectUntil > now) return false;
+    if (protectUntil > 0) taskManualUnreadProtectMap.delete(key);
+  }
+
+  const wasUnread = Boolean(key && taskUnreadMap.has(key));
+  const domUnread = ga(activeRow, A_NF_ROW) === 'done-unread';
+  const { isUnread: nativeUnread, nativeDotEl } = detectSidebarRowNativeUnread(activeRow);
+  const alreadySuppressed = Boolean(key && taskNativeReadSuppressMap.has(key));
+  if (!wasUnread && !domUnread && (!nativeUnread || alreadySuppressed)) return false;
+
+  if (key) {
+    if (taskUnreadMap.delete(key)) persistTaskUnreadStore();
+    taskFlashMap.delete(key);
+    if (nativeUnread) taskNativeReadSuppressMap.set(key, now);
+  }
+  mut(() => {
+    if (nativeDotEl && nativeDotEl.isConnected !== false) {
+      ra(nativeDotEl, A_NF_NATIVE_DOT);
+      setA(nativeDotEl, A_NF_NATIVE_SUPPRESS, '1');
+    }
+  });
+  triggerRowReadOut(activeRow);
+  return true;
 }
 
 function markSidebarRowReadOnInteraction(row, targetEl) {
@@ -1546,11 +1608,20 @@ function markSidebarRowReadOnInteraction(row, targetEl) {
   const key = resolveSidebarRowTaskKey(row);
   const wasUnread = Boolean(key && taskUnreadMap.has(key));
   const domUnread = ga(row, A_NF_ROW) === 'done-unread';
-  if (!wasUnread && !domUnread) return false;
+  const { isUnread: nativeUnread, nativeDotEl } = detectSidebarRowNativeUnread(row);
+  if (!wasUnread && !domUnread && !nativeUnread) return false;
   if (key) {
     taskUnreadMap.delete(key);
     taskFlashMap.delete(key);
+    taskManualUnreadProtectMap.delete(key);
+    if (nativeUnread) taskNativeReadSuppressMap.set(key, Date.now());
     persistTaskUnreadStore();
+  }
+  if (nativeDotEl && nativeDotEl.isConnected !== false) {
+    mut(() => {
+      ra(nativeDotEl, A_NF_NATIVE_DOT);
+      setA(nativeDotEl, A_NF_NATIVE_SUPPRESS, '1');
+    });
   }
   triggerRowReadOut(row);
   // 延迟再核一次宿主原生状态（如重复点击已选中但被手动标未读的行，以宿主最终未读状态为准）
@@ -1611,11 +1682,19 @@ function syncSidebarTaskGlow(force = false) {
       if (domRunning) {
         taskRunningMap.set(key, now);
         taskFlashMap.delete(key);
+        taskNativeReadSuppressMap.delete(key);
+        taskManualUnreadProtectMap.delete(key);
         if (taskUnreadMap.delete(key)) unreadDirty = true;
         setA(row, A_NF_ROW, 'thinking');
         syncRowDoneDot(row, false);
         continue;
       }
+
+      if (!nativeUnread && taskNativeReadSuppressMap.has(key)) {
+        taskNativeReadSuppressMap.delete(key);
+        for (const el of qa(row, `[${A_NF_NATIVE_SUPPRESS}]`)) ra(el, A_NF_NATIVE_SUPPRESS);
+      }
+      const effectiveNativeUnread = nativeUnread && !taskNativeReadSuppressMap.has(key);
 
       if (taskRunningMap.has(key)) {
         const elapsed = now - taskRunningMap.get(key);
@@ -1627,13 +1706,13 @@ function syncSidebarTaskGlow(force = false) {
         }
         // 防抖期满：确认思考真正结束
         taskRunningMap.delete(key);
-        if (nativeUnread || !selected || !winFocused) {
-          if (!nativeUnread) {
+        if (effectiveNativeUnread || !selected || !winFocused) {
+          if (!effectiveNativeUnread) {
             taskUnreadMap.set(key, { at: now, requireClick: selected });
             unreadDirty = true;
           }
           setA(row, A_NF_ROW, 'done-unread');
-          syncRowDoneDot(row, true, nativeDotEl);
+          syncRowDoneDot(row, true, effectiveNativeUnread ? nativeDotEl : null);
         } else {
           // 前台正盯着当前对话跑完：柔和闪过一次完成玻璃微光，不滞留未读蓝框
           taskFlashMap.set(key, now + NF_FLASH_MS);
@@ -1645,11 +1724,15 @@ function syncSidebarTaskGlow(force = false) {
       }
 
       // 宿主原生未读（包括右键「标为未读」与原生后台完成未读）：无条件亮起静态液态蓝玻璃，并与原生小蓝点融合
-      if (nativeUnread) {
+      if (effectiveNativeUnread) {
         taskFlashMap.delete(key);
         setA(row, A_NF_ROW, 'done-unread');
         syncRowDoneDot(row, true, nativeDotEl);
         continue;
+      }
+      if (nativeUnread && nativeDotEl && nativeDotEl.isConnected !== false) {
+        ra(nativeDotEl, A_NF_NATIVE_DOT);
+        setA(nativeDotEl, A_NF_NATIVE_SUPPRESS, '1');
       }
 
       const unread = taskUnreadMap.get(key);
@@ -1973,12 +2056,19 @@ const t = ev?.target;
 if (isDead() || !t?.closest) return;
 const sbRow = ev?.button == null || ev.button === 0 ? cl(t, S_SBR) : null;
 if (sbRow) markSidebarRowReadOnInteraction(sbRow, t);
+else if (ev?.button == null || ev.button === 0) markActiveSelectedRowReadByConvActivity(t);
 const menuItem = cl(t, '[role="menuitem"],[data-testid="context-menu-popup"] button');
 if (menuItem) {
   const txt = String(menuItem.textContent || '').trim();
   if (/已读|mark\s+(?:as\s+)?read/i.test(txt) && lastContextMenuRowKey) {
     // 精准仅清除右键命中的那一条对话的兜底未读态，不误伤其他未读行
     if (taskUnreadMap.delete(lastContextMenuRowKey)) persistTaskUnreadStore();
+    taskManualUnreadProtectMap.delete(lastContextMenuRowKey);
+    lastContextMenuRowKey = '';
+  } else if (/未读|mark\s+(?:as\s+)?unread/i.test(txt) && lastContextMenuRowKey) {
+    // 用户主动右键标为未读：立即解除历史原生压制并给予短时保护窗，防止菜单收回瞬间误消
+    taskNativeReadSuppressMap.delete(lastContextMenuRowKey);
+    taskManualUnreadProtectMap.set(lastContextMenuRowKey, Date.now() + NF_MANUAL_UNREAD_PROTECT_MS);
     lastContextMenuRowKey = '';
   }
   win?.requestAnimationFrame?.(() => { if (!isDead()) syncSidebarTaskGlow(true); });
@@ -2013,6 +2103,16 @@ if (ev.key === 'Escape') { if (win?.__agPrismInlineDiff?.closeMenuIfOpen?.()) re
 if (ev.altKey && !ev.ctrlKey && !ev.metaKey && !ev.shiftKey && (ev.key === 'ArrowUp' || ev.key === 'ArrowDown') && !isEditableElement(ev.target)) {
 if (jumpUserTurn(ev.key === 'ArrowUp' ? -1 : 1, ev.target)) ev.preventDefault?.();
 }
+if (!NF_MODIFIER_KEYS.has(ev.key) && !ev.metaKey && !ev.ctrlKey && !ev.altKey) {
+  markActiveSelectedRowReadByConvActivity(ev.target || doc?.activeElement);
+}
+} catch {}
+}
+function onDocConvActivityCapture(ev) {
+try {
+if (isDead() || !ev) return;
+if (ev.type === 'pointerdown' && ev.button != null && ev.button !== 0) return;
+markActiveSelectedRowReadByConvActivity(ev.target || doc?.activeElement);
 } catch {}
 }
 function onWinContextMenuCapture(ev) {
@@ -2027,6 +2127,10 @@ try { if (!isDead()) syncSidebarTaskGlow(true); } catch {}
 }
 if (win?.addEventListener) {
 win.addEventListener('click', onDocClickCapture, true);
+win.addEventListener('pointerdown', onDocConvActivityCapture, true);
+win.addEventListener('wheel', onDocConvActivityCapture, { capture: true, passive: true });
+win.addEventListener('scroll', onDocConvActivityCapture, { capture: true, passive: true });
+win.addEventListener('input', onDocConvActivityCapture, true);
 win.addEventListener('contextmenu', onWinContextMenuCapture, true);
 win.addEventListener('keydown', onWinKeyDown);
 win.addEventListener('focus', onWinFocusTaskGlow);
@@ -2070,12 +2174,21 @@ foldFeedbackTimer = cTO(foldFeedbackTimer);
 deferredThemeTimer = cTO(deferredThemeTimer);
 ambientThrottleTimer = cTO(ambientThrottleTimer);
 taskGlowExpiryTimer = cTO(taskGlowExpiryTimer);
-taskRunningMap.clear(); taskFlashMap.clear();
+taskRunningMap.clear(); taskFlashMap.clear(); taskNativeReadSuppressMap.clear(); taskManualUnreadProtectMap.clear();
 [sonarTimers, nonDiffAnimTimers].forEach((s) => { s.forEach(clearTimeout); s.clear(); });
 if (win?.cancelAnimationFrame) for (const r of ovSecAnimRafs) try { win.cancelAnimationFrame(r); } catch {}
 ovSecAnimRafs.clear();
 try { win?.__agPrismInlineDiff?.unbindHooks?.(); } catch {}
-if (win?.removeEventListener) try { win.removeEventListener('click', onDocClickCapture, true); win.removeEventListener('contextmenu', onWinContextMenuCapture, true); win.removeEventListener('keydown', onWinKeyDown); win.removeEventListener('focus', onWinFocusTaskGlow); } catch {}
+if (win?.removeEventListener) try {
+win.removeEventListener('click', onDocClickCapture, true);
+win.removeEventListener('pointerdown', onDocConvActivityCapture, true);
+win.removeEventListener('wheel', onDocConvActivityCapture, true);
+win.removeEventListener('scroll', onDocConvActivityCapture, true);
+win.removeEventListener('input', onDocConvActivityCapture, true);
+win.removeEventListener('contextmenu', onWinContextMenuCapture, true);
+win.removeEventListener('keydown', onWinKeyDown);
+win.removeEventListener('focus', onWinFocusTaskGlow);
+} catch {}
 pruneUnsubs(iframeUnsubscribers, true, boundIframes);
 pruneUnsubs(floorUnsubs, true, boundFloorEls);
 iframeSizeCache = new WeakMap();
@@ -2087,7 +2200,7 @@ outlineItemBtnByIdx.clear(); activeOvRun.clear(); lastOutModRes = lastOutModRail
 if (doc?.querySelectorAll) {
 mut(() => {
 qa(doc, '.ag-cs-code-fold-btn,.ag-cs-nav-outline-popover,.ag-cs-nav-outline-trigger,.ag-cs-sb-more-wrap,.' + NF_DONE_DOT_CLS + ',.' + NF_SEL_BAR_CLS).forEach((n) => n.remove());
-for (const a of [A_NF_ROW, A_NF_TIME_HIDE, A_NF_NATIVE_DOT]) qa(doc, `[${a}]`).forEach((el) => ra(el, a));
+for (const a of [A_NF_ROW, A_NF_TIME_HIDE, A_NF_NATIVE_DOT, A_NF_NATIVE_SUPPRESS]) qa(doc, `[${a}]`).forEach((el) => ra(el, a));
 for (const k of 'cs-code-folded|cs-code-sticky|perm-selected|perm-sandbox-sep|sub-running|sub-sec-running|overview-running|sp-running|sb-more-hidden|sb-more-item|scrolling|ov-sec-anim|cs-settings-dlg|cs-settings-nav|cs-nav-active|nav-label|nav-milestone|nav-dense'.split('|')) {
 const a = 'data-ag-' + k; qa(doc, `[${a}]`).forEach((el) => ra(el, a));
 }
