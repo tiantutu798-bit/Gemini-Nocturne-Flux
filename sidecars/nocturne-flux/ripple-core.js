@@ -1599,8 +1599,8 @@ highp vec3 blueLoop(highp float x){
   return t<1.?lmix(ZENITH_BLUE,i,f):t<2.?lmix(i,SKY_BLUE,f):t<3.?lmix(SKY_BLUE,c,f):lmix(c,ZENITH_BLUE,f);
 }
 highp vec3 prismLoop(highp float x){
-  highp float t=fract(x)*6.,f=sf(t);highp vec3 gold=vec3(.96,.78,.42),ir=vec3(.56,.44,.86),sk=vec3(.30,.64,.96),am=vec3(.92,.64,.28);
-  return t<1.?lmix(PRISM_COBALT,ir,f):t<2.?lmix(ir,gold,f):t<3.?lmix(gold,am,f):t<4.?lmix(am,ir,f):t<5.?lmix(ir,sk,f):lmix(sk,PRISM_COBALT,f);
+  highp float t=fract(x)*6.,f=sf(t);highp vec3 ice=vec3(.22,.72,.96),ir=vec3(.48,.40,.88),sk=vec3(.30,.64,.96),mid=vec3(.18,.44,.86);
+  return t<1.?lmix(PRISM_COBALT,ir,f):t<2.?lmix(ir,sk,f):t<3.?lmix(sk,ice,f):t<4.?lmix(ice,mid,f):t<5.?lmix(mid,ir,f):lmix(ir,PRISM_COBALT,f);
 }
 highp vec3 neonLoop(highp float x){return q4(x,vec3(.15,.75,.92),vec3(.23,.48,.96),PRISM_IRIS,vec3(.79,.34,.72));}
 highp vec3 warmLoop(highp float x){return q4(x,vec3(.86,.41,.25),vec3(.95,.62,.25),vec3(.96,.76,.39),vec3(.71,.33,.24));}

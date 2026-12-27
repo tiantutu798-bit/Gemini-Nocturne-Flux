@@ -487,31 +487,32 @@ test('15. 输入框/模型弹窗单道暖金亮丝、苹果同心圆角、选中
   assert.ok(css.includes('border-radius:14px!important'), 'effort slider card missing 14px rounded glass style');
 });
 
-test('16. 底部极光 66% 纯柔雾收敛 + 方案 B 琥珀金银河丝绒光带（无斜点网、无字母、针尖微尘、视差与休眠）', () => {
+test('16. 底部冷调 66% 纯柔雾 + 方案 ④ 极夜北极光丝幕（零土黄、零斜点、28 颗针尖边缘微星、视差与休眠）', () => {
   const hostSrc = fs.readFileSync(path.join(ROOT, 'home-ripple-host.js'), 'utf8');
   const coreSrc = fs.readFileSync(path.join(ROOT, 'ripple-core.js'), 'utf8');
   const auraSrc = fs.readFileSync(path.join(ROOT, 'conv-aura.js'), 'utf8');
   const css = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
   const panelSrc = fs.readFileSync(path.join(ROOT, 'src/runtime/flux-settings-panel.js'), 'utf8');
 
-  // 底部极光 66% 纯柔雾验证
+  // 底部极光 66% 冷调纯柔雾验证（零斜点、零暖黄段）
   assert.ok(coreSrc.includes('da = 0.;'), 'conv aura shader must disable harsh halftone dot-matrix mesh');
+  assert.ok(coreSrc.includes('vec3 ice=vec3(.22,.72,.96)'), 'conv aura prismLoop must use pure cool ice-blue/indigo tones');
   assert.ok(auraSrc.includes('CONV_AURA_HEIGHT_RATIO = 0.24') && auraSrc.includes('height:24%'), 'conv aura height should converge to 24%');
   assert.ok(css.includes('.ag-cs-conv-aura-host{position:absolute;inset:auto 0 0;height:24%;z-index:0;overflow:hidden;pointer-events:none;opacity:.66;'), 'conv aura host must use 66% soft-mist opacity and 24% height');
 
-  // 琥珀金银河丝绒光带源码与样式验证
+  // 方案 ④ 极夜北极光丝幕源码与样式验证
   assert.ok(!hostSrc.includes('createGlyphField'), 'home-ripple-host must not invoke ASCII createGlyphField');
   assert.ok(!hostSrc.includes('ag-cs-ripple-canvas'), 'home-ripple-host must not mount ASCII character canvas');
-  assert.ok(hostSrc.includes('amber-satin-nebula') && hostSrc.includes('nf-sd-satin-glow') && hostSrc.includes('nf-sd-dust-svg'), 'missing amber satin nebula ribbon & fine dust SVG');
-  assert.ok(css.includes('.nf-sd-satin-glow') && css.includes('.nf-sd-satin-sheen') && css.includes('.nf-sd-star-gold') && css.includes('@keyframes nf-sd-satin-drift'), 'style.css missing amber satin nebula rules');
-  assert.ok(panelSrc.includes('首页银河丝绒光带') && panelSrc.includes('对话页银河丝绒光带'), 'settings panel missing updated satin nebula labels');
+  assert.ok(hostSrc.includes('nordic-mist') && hostSrc.includes('nf-sd-nordic-curtain') && hostSrc.includes('nf-sd-nordic-sheen'), 'missing Subtle Nordic Mist curtain & sheen layers');
+  assert.ok(css.includes('.nf-sd-nordic-curtain') && css.includes('.nf-sd-nordic-sheen') && css.includes('@keyframes nf-sd-nordic-a'), 'style.css missing Nordic Mist rules');
+  assert.ok(panelSrc.includes('首页极夜北极光丝幕') && panelSrc.includes('对话页极夜北极光丝幕'), 'settings panel missing updated Nordic Mist labels');
 
-  // 校验打包后的核心样式切片确实包含银河丝绒光带与动画
+  // 校验打包后的核心样式切片确实包含极夜北极光丝幕与动画
   const cssPack = require(path.join(ROOT, 'src/compiler/css-pack.cjs'));
   const buckets = cssPack.splitCssIntoBuckets(cssPack.flattenNestedCss(css));
-  assert.ok(buckets.core.includes('.nf-sd-satin-glow') && buckets.core.includes('nf-sd-satin-drift') && buckets.core.includes('.ag-cs-conv-aura-host'), 'core CSS bucket must include satin nebula & soft-mist conv aura');
+  assert.ok(buckets.core.includes('.nf-sd-nordic-curtain') && buckets.core.includes('nf-sd-nordic-a') && buckets.core.includes('.ag-cs-conv-aura-host'), 'core CSS bucket must include Nordic Mist & soft-mist conv aura');
 
-  // 轻量 DOM 沙箱实测首页/对话页切换、琥珀金默认色相、针尖星尘 SVG、双层 3D 视差、暖金波纹、流式休眠与清理
+  // 轻量 DOM 沙箱实测首页/对话页切换、冷调默认色相、28 颗针尖边缘微星、双层 3D 视差、冷光波纹、流式休眠与清理
   const origDoc = global.document;
   const origWin = global.window;
   const origRaf = global.requestAnimationFrame;
@@ -646,34 +647,35 @@ test('16. 底部极光 66% 纯柔雾收敛 + 方案 B 琥珀金银河丝绒光�
   });
 
   try {
-    // 1) 首页挂载：默认即琥珀金（amber）银河丝绒光带 + 矢量针尖星尘（零 canvas）
+    // 1) 首页挂载：默认即纯净冷调 nordic-mist + 28 颗针尖冷星（零 halo、零 canvas）
     ctl.sync();
     const m = ctl.getMount();
     assert.ok(m && m.host && m.stage && m.glowEl, 'home mount must create host, stage, and horizon glow');
-    assert.equal(m.host.getAttribute('data-nf-bg'), 'amber-satin-nebula');
-    assert.equal(m.host.getAttribute('data-nf-sd-tone'), 'amber', 'default nebula tone must be amber gold');
-    assert.equal(m.host.querySelectorAll('.nf-sd-satin-glow').length, 1);
-    assert.equal(m.host.querySelectorAll('.nf-sd-satin-sheen').length, 1);
+    assert.equal(m.host.getAttribute('data-nf-bg'), 'nordic-mist');
+    assert.equal(m.host.getAttribute('data-nf-sd-tone'), 'nordic', 'default tone must be cool nordic mist');
+    assert.equal(m.host.querySelectorAll('.nf-sd-nordic-curtain').length, 1);
+    assert.equal(m.host.querySelectorAll('.nf-sd-nordic-sheen').length, 1);
     const stars = m.host.querySelectorAll('.nf-sd-star');
-    assert.ok(stars.length >= 75, `expected >=75 fine needle stars along nebula ribbon, got ${stars.length}`);
-    assert.ok(stars.every((s) => Number(s.getAttribute('r')) <= 1.65), 'all stars must stay needle-fine (r <= 1.65px)');
+    assert.equal(stars.length, 28, `expected exactly 28 sparse edge stars, got ${stars.length}`);
+    assert.ok(stars.every((s) => Number(s.getAttribute('r')) <= 1.2), 'all stars must stay needle-fine (r <= 1.2px)');
+    assert.equal(m.host.querySelectorAll('.nf-sd-halo').length, 0, 'must not render muddy halo circles');
     assert.equal(m.host.querySelectorAll('canvas').length, 0, 'must not render any canvas element');
 
-    // 2) 鼠标移动产生双层 3D 视差（星尘微粒层 18px > 丝绒光带层 11px）
+    // 2) 鼠标移动产生双层 3D 视差（微星层 15px > 丝幕层 10px）
     const onMove = homeEl._listeners.get('pointermove');
     assert.equal(typeof onMove, 'function');
     onMove({ clientX: 1200, clientY: 800, target: homeEl });
-    const ribTf = m.host.querySelector('.nf-sd-ribbon-layer').style.transform;
-    const dustTf = m.host.querySelector('.nf-sd-dust-layer').style.transform;
-    assert.ok(ribTf.includes('11.00px') && dustTf.includes('18.00px'), `unexpected 3D parallax transforms: ${ribTf} / ${dustTf}`);
+    const cTf = m.host.querySelector('.nf-sd-curtain-layer').style.transform;
+    const sTf = m.host.querySelector('.nf-sd-stars-layer').style.transform;
+    assert.ok(cTf.includes('10.00px') && sTf.includes('15.00px'), `unexpected 3D parallax transforms: ${cTf} / ${sTf}`);
 
-    // 3) 左键点击空白区绽放琥珀金星尘波纹并触发首页吉祥物回调
+    // 3) 左键点击空白区绽放冷光星尘波纹并触发首页吉祥物回调
     const onPress = homeEl._listeners.get('pointerdown');
     onPress({ button: 0, clientX: 600, clientY: 400, target: homeEl });
-    assert.equal(m.host.querySelectorAll('.nf-sd-click-ring').length, 1, 'click must spawn amber ripple ring');
+    assert.equal(m.host.querySelectorAll('.nf-sd-click-ring').length, 1, 'click must spawn cool mist ripple ring');
     assert.equal(mascotPresses, 1, 'home click must still notify mascot callback');
 
-    // 4) 切入对话页：自动切换 conv 模式、默认微光 0.78、流式生成时自动休眠
+    // 4) 切入对话页：自动切换 conv 模式、默认标准浓度 0.86、流式生成时自动休眠
     homeEl.remove();
     const mainBody = mkNode('div', { 'data-main-content-body': '1' });
     const convView = mkNode('div', { 'data-testid': 'conversation-view' });
@@ -683,15 +685,15 @@ test('16. 底部极光 66% 纯柔雾收敛 + 方案 B 琥珀金银河丝绒光�
     assert.equal(m.mode, 'conv');
     assert.equal(htmlEl.getAttribute('data-ag-cs-conv-ripple'), '1');
     assert.equal(mainBody.getAttribute('data-ag-cs-conv-ripple-host'), '1');
-    assert.equal(m.host.style.getPropertyValue('--nf-sd-lv'), '0.78');
+    assert.equal(m.host.style.getPropertyValue('--nf-sd-lv'), '0.86');
     assert.equal(m.glowEl, null, 'conv mode must hide home horizon glow');
 
     convRunning = true;
     ctl.sync();
-    assert.equal(m.host.getAttribute('data-ripple-sleep'), '1', 'streaming conversation must pause nebula animations');
+    assert.equal(m.host.getAttribute('data-ripple-sleep'), '1', 'streaming conversation must pause nordic mist animations');
     convRunning = false;
     ctl.sync();
-    assert.equal(m.host.hasAttribute('data-ripple-sleep'), false, 'ending stream must resume nebula animations');
+    assert.equal(m.host.hasAttribute('data-ripple-sleep'), false, 'ending stream must resume nordic mist animations');
 
     // 5) 卸载清理：DOM 与状态属性彻底清除
     ctl.unmount();

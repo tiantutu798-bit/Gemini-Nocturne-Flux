@@ -712,39 +712,34 @@ html[data-ag-cs-style] [data-testid="model-selector-panel"] :is([role="menuitem"
 html[data-ag-cs-style] [data-testid="model-selector-panel"] :is(.ces-ag-effort-row,[data-ces-effort-row="true"]):not([data-ag-orch-p]){margin:5px 1px 4px!important;padding:9px 11px 10px!important;border-radius:14px!important;background:linear-gradient(150deg,rgba(146,92,255,.13) 0%,rgba(44,34,72,.22) 100%)!important;box-shadow:inset 0 .75px 0 rgba(224,206,255,.24),inset 0 0 0 .75px rgba(168,122,255,.28)!important}
 html[data-ag-cs-style] [data-testid="model-selector-panel"] :is(.ces-ag-effort-row,[data-ces-effort-row="true"])[data-ces-max="true"]:not([data-ag-orch-p]){box-shadow:inset 0 .75px 0 rgba(232,216,255,.34),inset 0 0 0 .75px rgba(176,126,255,.48),0 6px 18px -8px rgba(139,92,246,.52)!important}
 html[data-ag-cs-style] [data-testid="model-selector-panel"] .ces-ag-effort-row:not([data-ag-orch-p]) .ces-root:not([data-theme="claude"]) .ces-knob{background:radial-gradient(circle at 35% 28%,#FFFFFF 0%,#EEF3FF 68%,#D8E2F8 100%)!important;box-shadow:0 2px 8px rgba(0,0,0,.44),inset 0 1px 1px rgba(255,255,255,.95),0 0 0 .75px rgba(255,255,255,.45)!important}
-/* 方案 B · 琥珀金银河丝绒光带 (Amber Gold Satin Nebula Dust · 无字母纯光微尘) */
-.ag-cs-ripple-host{--nf-sd-amb:1;--nf-sd-lv:1;--nf-sd-g1:rgba(255,208,108,.22);--nf-sd-g2:rgba(245,164,52,.17);--nf-sd-g3:rgba(128,164,232,.08);--nf-sd-sheen-a:rgba(255,212,118,.08);--nf-sd-sheen-b:rgba(255,242,208,.12);--nf-sd-sheen-c:rgba(245,168,54,.10);contain:layout style paint}
-.ag-cs-ripple-host[data-nf-sd-tone="cobalt"]{--nf-sd-g1:rgba(56,154,255,.22);--nf-sd-g2:rgba(136,112,255,.15);--nf-sd-g3:rgba(255,204,104,.12);--nf-sd-sheen-a:rgba(86,178,255,.08);--nf-sd-sheen-b:rgba(206,236,255,.11);--nf-sd-sheen-c:rgba(255,212,126,.09)}
-.ag-cs-ripple-host[data-nf-sd-tone="iris"]{--nf-sd-g1:rgba(156,114,255,.21);--nf-sd-g2:rgba(92,164,255,.14);--nf-sd-g3:rgba(255,204,116,.10);--nf-sd-sheen-a:rgba(166,124,255,.09);--nf-sd-sheen-b:rgba(232,216,255,.11);--nf-sd-sheen-c:rgba(124,188,255,.08)}
-.ag-cs-ripple-host[data-nf-sd-tone="mono"]{--nf-sd-g1:rgba(218,228,244,.13);--nf-sd-g2:rgba(168,180,202,.10);--nf-sd-g3:rgba(255,255,255,.06);--nf-sd-sheen-a:rgba(210,222,240,.06);--nf-sd-sheen-b:rgba(242,246,255,.09);--nf-sd-sheen-c:rgba(182,194,214,.06)}
-.ag-cs-ripple-host .nf-sd-horizon-glow{background:radial-gradient(56% 42% at 32% 102%,rgba(255,204,104,.19),transparent 72%),radial-gradient(52% 38% at 72% 102%,rgba(245,158,48,.16),transparent 70%),radial-gradient(42% 32% at 50% 100%,rgba(116,162,238,.09),transparent 72%);opacity:calc(.76 * var(--nf-sd-amb,1));transition:opacity .45s ease}
+/* 方案 ④ · 极夜北极光丝幕 (Subtle Nordic Mist · 纯净冷调丝幕 + 28 颗极细微星) */
+.ag-cs-ripple-host{--nf-sd-amb:1;--nf-sd-lv:1;--nf-sd-n1:rgba(36,134,232,.17);--nf-sd-n2:rgba(88,122,238,.14);--nf-sd-n3:rgba(56,198,228,.09);--nf-sd-sh1:rgba(56,178,246,.06);--nf-sd-sh2:rgba(176,224,255,.08);--nf-sd-sh3:rgba(108,134,246,.06);contain:layout style paint}
+.ag-cs-ripple-host[data-nf-sd-tone="iris"]{--nf-sd-n1:rgba(98,112,244,.17);--nf-sd-n2:rgba(138,104,236,.15);--nf-sd-n3:rgba(76,162,246,.09);--nf-sd-sh1:rgba(132,118,248,.06);--nf-sd-sh2:rgba(206,214,255,.08);--nf-sd-sh3:rgba(156,118,248,.06)}
+.ag-cs-ripple-host[data-nf-sd-tone="mono"]{--nf-sd-n1:rgba(208,222,242,.11);--nf-sd-n2:rgba(158,176,204,.09);--nf-sd-n3:rgba(232,240,252,.06);--nf-sd-sh1:rgba(188,204,228,.05);--nf-sd-sh2:rgba(236,244,255,.075);--nf-sd-sh3:rgba(168,184,210,.05)}
+.ag-cs-ripple-host .nf-sd-horizon-glow{background:radial-gradient(54% 40% at 28% 102%,rgba(44,136,246,.18),transparent 72%),radial-gradient(48% 36% at 70% 102%,rgba(104,116,238,.14),transparent 70%),radial-gradient(40% 30% at 50% 100%,rgba(56,188,236,.09),transparent 72%);opacity:calc(.72 * var(--nf-sd-amb,1));transition:opacity .45s ease}
 .nf-stardust-stage{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:1;opacity:calc(var(--nf-sd-amb,1) * var(--nf-sd-lv,1));transition:opacity .4s ease}
-.nf-sd-layer{position:absolute;inset:-28px;pointer-events:none;will-change:transform}
-.nf-sd-satin-glow{position:absolute;left:-12%;top:-18%;width:124%;height:136%;pointer-events:none;background:radial-gradient(58% 23% at 28% 33%,var(--nf-sd-g1),transparent 72%),radial-gradient(54% 21% at 68% 60%,var(--nf-sd-g2),transparent 72%),radial-gradient(44% 18% at 50% 47%,var(--nf-sd-g3),transparent 72%);transform:rotate(-14deg);will-change:transform;animation:nf-sd-satin-drift 10s ease-in-out infinite alternate}
-.nf-sd-satin-sheen{position:absolute;left:-8%;top:18%;width:116%;height:50%;pointer-events:none;background:linear-gradient(104deg,transparent 6%,var(--nf-sd-sheen-a) 26%,var(--nf-sd-sheen-b) 48%,var(--nf-sd-sheen-c) 70%,transparent 92%);transform:rotate(-14deg);filter:blur(22px);will-change:transform,opacity;animation:nf-sd-sheen-drift 12s ease-in-out infinite alternate}
-.ag-cs-ripple-host[data-ripple-mode="conv"] .nf-sd-satin-glow{opacity:.82}
-.ag-cs-ripple-host[data-ripple-mode="conv"] .nf-sd-satin-sheen{opacity:.78}
+.nf-sd-layer{position:absolute;inset:-24px;pointer-events:none;will-change:transform}
+.nf-sd-nordic-curtain{position:absolute;left:-10%;top:-22%;width:120%;height:76%;pointer-events:none;background:radial-gradient(54% 72% at 22% 18%,var(--nf-sd-n1),transparent 72%),radial-gradient(48% 68% at 78% 14%,var(--nf-sd-n2),transparent 72%),radial-gradient(44% 60% at 50% 24%,var(--nf-sd-n3),transparent 72%);filter:blur(18px);will-change:transform;animation:nf-sd-nordic-a 12s ease-in-out infinite alternate}
+.nf-sd-nordic-sheen{position:absolute;left:-5%;top:6%;width:110%;height:55%;pointer-events:none;background:linear-gradient(96deg,transparent 6%,var(--nf-sd-sh1) 28%,var(--nf-sd-sh2) 52%,var(--nf-sd-sh3) 76%,transparent 94%);transform:skewY(-5deg);filter:blur(26px);will-change:transform,opacity;animation:nf-sd-nordic-b 15s ease-in-out infinite alternate}
 .nf-sd-dust-svg{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
-.nf-sd-star-gold{fill:#FFE3A2}
-.nf-sd-star-ice{fill:#E4F0FF}
-.nf-sd-halo-gold{fill:#FFD166}
-.nf-sd-halo-ice{fill:#8ECBFF}
-.ag-cs-ripple-host[data-nf-sd-tone="mono"] :is(.nf-sd-star-gold,.nf-sd-star-ice){fill:#E2E8F0}
-.ag-cs-ripple-host[data-nf-sd-tone="mono"] :is(.nf-sd-halo-gold,.nf-sd-halo-ice){fill:#CBD5E1}
+.nf-sd-star-ice{fill:#CFE9FF}
+.nf-sd-star-silver{fill:#E8F3FF}
+.nf-sd-star-mist{fill:#B8D4FF}
+.ag-cs-ripple-host[data-nf-sd-tone="mono"] :is(.nf-sd-star-ice,.nf-sd-star-silver,.nf-sd-star-mist){fill:#E2E8F0}
 .nf-sd-tw-1{animation:nf-sd-twinkle 4.8s ease-in-out infinite alternate}
-.nf-sd-tw-2{animation:nf-sd-twinkle 6.2s ease-in-out -2.1s infinite alternate}
-.nf-sd-tw-3{animation:nf-sd-twinkle 7.4s ease-in-out -4.3s infinite alternate}
-.nf-sd-calm-mask{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(46% 52% at 50% 45%,rgba(11,12,16,.44) 0%,rgba(11,12,16,.10) 64%,transparent 100%)}
+.nf-sd-tw-2{animation:nf-sd-twinkle 6.4s ease-in-out -2.2s infinite alternate}
+.nf-sd-tw-3{animation:nf-sd-twinkle 7.8s ease-in-out -4.4s infinite alternate}
+.nf-sd-calm-mask{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(48% 54% at 50% 45%,rgba(10,11,15,.44) 0%,rgba(10,11,15,.08) 66%,transparent 100%)}
 .ag-cs-ripple-host[data-ripple-mode="conv"] .nf-sd-calm-mask{opacity:1}
 .nf-sd-rings{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:2}
-.nf-sd-click-ring{position:absolute;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:999px;pointer-events:none;border:1.1px solid rgba(255,214,122,.88);box-shadow:0 0 14px rgba(245,168,54,.68),inset 0 0 8px rgba(255,244,214,.46);will-change:transform,opacity;animation:nf-sd-ring .94s cubic-bezier(.16,1,.3,1) forwards}
-.nf-sd-click-ring.nf-sd-ring-liftoff{width:22px;height:22px;margin:-11px 0 0 -11px;border-color:rgba(255,232,170,.92);box-shadow:0 0 18px rgba(255,198,92,.76),inset 0 0 10px rgba(255,244,214,.58)}
+.nf-sd-click-ring{position:absolute;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:999px;pointer-events:none;border:1px solid rgba(164,214,255,.82);box-shadow:0 0 12px rgba(72,166,255,.56),inset 0 0 6px rgba(226,244,255,.35);will-change:transform,opacity;animation:nf-sd-ring .92s cubic-bezier(.16,1,.3,1) forwards}
+.nf-sd-click-ring.nf-sd-ring-liftoff{width:22px;height:22px;margin:-11px 0 0 -11px;border-color:rgba(186,226,255,.90);box-shadow:0 0 16px rgba(84,180,255,.68),inset 0 0 8px rgba(226,244,255,.48)}
 .nf-stardust-stage[data-nf-sd-swell="1"]{animation:nf-sd-swell .9s cubic-bezier(.22,1,.36,1) both}
-.ag-cs-ripple-host[data-ripple-sleep="1"] :is(.nf-sd-satin-glow,.nf-sd-satin-sheen,.nf-sd-tw-1,.nf-sd-tw-2,.nf-sd-tw-3,.nf-sd-click-ring),html[data-ag-cs-blur-p="1"] :is(.nf-sd-satin-glow,.nf-sd-satin-sheen,.nf-sd-tw-1,.nf-sd-tw-2,.nf-sd-tw-3){animation-play-state:paused!important}
-html[data-ag-cs-motion="off"] :is(.nf-sd-satin-glow,.nf-sd-satin-sheen,.nf-sd-tw-1,.nf-sd-tw-2,.nf-sd-tw-3,.nf-sd-click-ring){animation:none!important}
-@media (prefers-reduced-motion:reduce){:root:not([data-ag-cs-ignore-rm="1"]) :is(.nf-sd-satin-glow,.nf-sd-satin-sheen,.nf-sd-tw-1,.nf-sd-tw-2,.nf-sd-tw-3,.nf-sd-click-ring){animation:none!important}}
-@keyframes nf-sd-satin-drift{0%{transform:rotate(-14deg) translate3d(-12px,-6px,0) scale(1)}100%{transform:rotate(-12.5deg) translate3d(14px,8px,0) scale(1.04)}}
-@keyframes nf-sd-sheen-drift{0%{transform:rotate(-14deg) translate3d(10px,6px,0);opacity:.72}100%{transform:rotate(-15deg) translate3d(-12px,-5px,0);opacity:1}}
-@keyframes nf-sd-twinkle{0%{opacity:.34}100%{opacity:.96}}
-@keyframes nf-sd-ring{0%{opacity:.92;transform:scale(.42)}100%{opacity:0;transform:scale(11.5)}}
-@keyframes nf-sd-swell{0%{filter:brightness(1)}36%{filter:brightness(1.24)}100%{filter:brightness(1)}}
+.ag-cs-ripple-host[data-ripple-sleep="1"] :is(.nf-sd-nordic-curtain,.nf-sd-nordic-sheen,.nf-sd-tw-1,.nf-sd-tw-2,.nf-sd-tw-3,.nf-sd-click-ring),html[data-ag-cs-blur-p="1"] :is(.nf-sd-nordic-curtain,.nf-sd-nordic-sheen,.nf-sd-tw-1,.nf-sd-tw-2,.nf-sd-tw-3){animation-play-state:paused!important}
+html[data-ag-cs-motion="off"] :is(.nf-sd-nordic-curtain,.nf-sd-nordic-sheen,.nf-sd-tw-1,.nf-sd-tw-2,.nf-sd-tw-3,.nf-sd-click-ring){animation:none!important}
+@media (prefers-reduced-motion:reduce){:root:not([data-ag-cs-ignore-rm="1"]) :is(.nf-sd-nordic-curtain,.nf-sd-nordic-sheen,.nf-sd-tw-1,.nf-sd-tw-2,.nf-sd-tw-3,.nf-sd-click-ring){animation:none!important}}
+@keyframes nf-sd-nordic-a{0%{transform:translate3d(-14px,-4px,0) scaleX(.98)}100%{transform:translate3d(16px,6px,0) scaleX(1.04)}}
+@keyframes nf-sd-nordic-b{0%{transform:skewY(-5deg) translate3d(12px,0,0);opacity:.65}100%{transform:skewY(-3.5deg) translate3d(-12px,6px,0);opacity:1}}
+@keyframes nf-sd-twinkle{0%{opacity:.28}100%{opacity:.92}}
+@keyframes nf-sd-ring{0%{opacity:.88;transform:scale(.4)}100%{opacity:0;transform:scale(11)}}
+@keyframes nf-sd-swell{0%{filter:brightness(1)}36%{filter:brightness(1.22)}100%{filter:brightness(1)}}

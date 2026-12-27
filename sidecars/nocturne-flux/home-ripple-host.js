@@ -1,5 +1,5 @@
-// Nocturne Flux — Amber Gold Satin Nebula Dust Background Host (方案 B · 琥珀金银河丝绒光带)
-// GPU-composited diagonal amber-gold satin nebula ribbon with deterministic fine stardust SVG & 3D parallax.
+// Nocturne Flux — Subtle Nordic Mist Background Host (方案 ④ · 极夜北极光丝幕)
+// GPU-composited cool northern mist curtain with 28 sparse needle-fine edge stars & 3D parallax.
 (function (root) {
   'use strict';
   const M = Math, { max, min, abs } = M, G = root || (typeof globalThis !== 'undefined' ? globalThis : window);
@@ -10,12 +10,13 @@
   const CA = 'data-ag-cs-conv-ripple', HHA = 'data-ag-cs-conv-ripple-host', LA = 'data-conv-level', WB = 'data-ag-cs-win-blur';
   const PP_OPEN = 'data-ag-pp-open', SL = 'data-ripple-sleep', TONE_A = 'data-nf-sd-tone';
   const SB = 'aside,[data-side-panel-body]', GCLS = 'ag-cs-brand-glow nf-sd-horizon-glow', GTID = 'onboarding-brand-glow';
-  const MAX_RINGS = 5, RING_MS = 960, SWELL_MS = 920, IDLE_MS = 1250;
-  const CONV_SCALE = { off: 0, subtle: 0.78, medium: 0.90, full: 1 };
+  const MAX_RINGS = 5, RING_MS = 940, SWELL_MS = 900, IDLE_MS = 1250;
+  // 对话页默认 subtle 精确对齐预览「标准 0.86」，护眼清晰且质感恰到好处
+  const CONV_SCALE = { off: 0, subtle: 0.86, medium: 0.94, full: 1 };
 
-  // 确定性伪随机生成器，沿斜向银河丝绒光带生成 96 颗针尖级琥珀金×星银微尘（彻底零硬圆球与模糊坨）
-  function buildNebulaDustSpecs() {
-    let seed = 20261227;
+  // 确定性生成 28 颗极细冷银微星（避开正中央正文阅读区，仅点缀在四周与上方，零大圆晕）
+  function buildNordicStars() {
+    let seed = 4042026;
     const rand = () => {
       seed = (seed + 0x6D2B79F5) | 0;
       let t = M.imul(seed ^ (seed >>> 15), 1 | seed);
@@ -23,23 +24,18 @@
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
     const specs = [];
-    for (let i = 0; i < 96; i++) {
-      const t = rand();
-      // 高斯感集中分布：中心星带较细密，向两侧深空自然渐隐消散
-      const spread = (rand() + rand() - 1) * 145;
-      const x = +(t * 1160 + 20).toFixed(1);
-      const y = +(118 + t * 324 + spread).toFixed(1);
-      if (y < 12 || y > 588) continue;
-      const distNorm = min(1, abs(spread) / 145);
-      const r = +(0.62 + (1 - distNorm) * 0.92 * rand()).toFixed(2);
-      const kind = rand() < 0.74 ? 'gold' : 'ice';
-      const op = +((1 - distNorm * 0.62) * (0.28 + rand() * 0.62)).toFixed(2);
-      const halo = i % 11 === 0 && distNorm < 0.55 ? +(r * 3.1).toFixed(1) : 0;
-      specs.push([x, y, r, kind, op, (i % 3) + 1, halo]);
+    for (let i = 0; i < 28; i++) {
+      const edge = i % 3 !== 0;
+      const x = edge ? (i % 2 === 0 ? rand() * 270 + 18 : 1200 - (rand() * 270 + 18)) : rand() * 1120 + 40;
+      const y = edge ? rand() * 490 + 22 : rand() * 195 + 18;
+      const r = +(0.52 + rand() * 0.62).toFixed(2);
+      const kind = i % 3 === 0 ? 'ice' : i % 3 === 1 ? 'silver' : 'mist';
+      const op = +(0.24 + rand() * 0.52).toFixed(2);
+      specs.push([+x.toFixed(1), +y.toFixed(1), r, kind, op, (i % 3) + 1]);
     }
     return specs;
   }
-  const NEBULA_DUST = buildNebulaDustSpecs();
+  const NORDIC_STARS = buildNordicStars();
 
   const isF = (v) => typeof v === 'function', isFin = Number.isFinite;
   const ga = (e, k) => e?.getAttribute?.(k), ra = (e, k) => { if (e?.hasAttribute?.(k)) e.removeAttribute(k); };
@@ -136,11 +132,11 @@
     }
 
     const ambScale = () => pAmb(isF(getAmbientIntensity) ? getAmbientIntensity() : gH('data-ag-cs-ambient'));
-    // 默认即高定琥珀金（amber），同时尊重用户显式切换的 mono / cobalt / iris
+    // 默认即纯净冷冽极夜北极光（nordic），仅在显式选择 mono / iris 时轻度微调，绝不发黄发浑
     function specTone() {
       const t = (isF(getAccentTone) ? getAccentTone() : null) || gH('data-ag-cs-accent') || 'follow';
-      if (t === 'mono' || t === 'cobalt' || t === 'iris') return t;
-      return 'amber';
+      if (t === 'mono' || t === 'iris') return t;
+      return 'nordic';
     }
 
     const bindR = (el, m, add) => {
@@ -194,20 +190,14 @@
       return el;
     }
 
-    function buildDustSvg(d) {
+    function buildStarsSvg(d) {
       const svg = mkSvg(d, 'svg', {
         class: 'nf-sd-dust-svg',
         viewBox: '0 0 1200 600',
         preserveAspectRatio: 'xMidYMid slice',
         'aria-hidden': 'true',
       });
-      for (const [x, y, r, kind, op, grp, halo] of NEBULA_DUST) {
-        if (halo > 0) {
-          svg.appendChild(mkSvg(d, 'circle', {
-            class: `nf-sd-halo nf-sd-halo-${kind} nf-sd-tw-${grp}`,
-            cx: x, cy: y, r: halo, opacity: +(op * 0.34).toFixed(2),
-          }));
-        }
+      for (const [x, y, r, kind, op, grp] of NORDIC_STARS) {
         svg.appendChild(mkSvg(d, 'circle', {
           class: `nf-sd-star nf-sd-star-${kind} nf-sd-tw-${grp}`,
           cx: x, cy: y, r, opacity: op,
@@ -241,9 +231,9 @@
       const host = mkEl(d, 'div', 'ag-cs-ripple-host');
       safeSa(host, 'data-ripple-mode', mode);
       safeSa(host, LA, lv);
-      safeSa(host, 'data-nf-bg', 'amber-satin-nebula');
+      safeSa(host, 'data-nf-bg', 'nordic-mist');
 
-      let stage = null, glowEl = null, ribbonLayer = null, dustLayer = null, ringsEl = null;
+      let stage = null, glowEl = null, curtainLayer = null, starsLayer = null, ringsEl = null;
       let rafId = 0, swellT = 0, wb = false, slp = false, cRect = null, cRectAt = 0;
       let tx = 0, ty = 0, cx = 0, cy = 0, lastMoveAt = 0;
       const ringTimers = new Set();
@@ -251,7 +241,7 @@
       const st = {
         mode, convLevel: lv, _f: wf, _g: wg, root: tr, host,
         stage: null, glowEl: null, sleeping: false, parked: false,
-        kind: 'amber-satin-nebula',
+        kind: 'nordic-mist',
       };
 
       const dead = () => safeDestroyed() || st.parked;
@@ -264,7 +254,7 @@
 
       function applyVisualTokens() {
         const amb = ambScale();
-        const lvScale = isC() ? (CONV_SCALE[st.convLevel] ?? 0.78) : 1;
+        const lvScale = isC() ? (CONV_SCALE[st.convLevel] ?? 0.86) : 1;
         const tone = specTone();
         safeSa(host, TONE_A, tone);
         safeSa(host, 'data-nf-sd-dark', safeDark() ? '1' : '0');
@@ -275,8 +265,8 @@
 
       function applyParallax() {
         const px = isC() ? 0.72 : 1;
-        if (ribbonLayer?.style) ribbonLayer.style.transform = `translate3d(${(cx * 11 * px).toFixed(2)}px,${(cy * 8 * px).toFixed(2)}px,0)`;
-        if (dustLayer?.style) dustLayer.style.transform = `translate3d(${(cx * 18 * px).toFixed(2)}px,${(cy * 13 * px).toFixed(2)}px,0)`;
+        if (curtainLayer?.style) curtainLayer.style.transform = `translate3d(${(cx * 10 * px).toFixed(2)}px,${(cy * 7 * px).toFixed(2)}px,0)`;
+        if (starsLayer?.style) starsLayer.style.transform = `translate3d(${(cx * 15 * px).toFixed(2)}px,${(cy * 11 * px).toFixed(2)}px,0)`;
       }
 
       function stopLoop() {
@@ -341,23 +331,23 @@
 
       function buildStage() {
         const sg = mkEl(d, 'div', 'nf-stardust-stage');
-        const rL = mkEl(d, 'div', 'nf-sd-layer nf-sd-ribbon-layer');
-        const satin = mkEl(d, 'div', 'nf-sd-satin-glow');
-        const sheen = mkEl(d, 'div', 'nf-sd-satin-sheen');
-        rL.appendChild(satin);
-        rL.appendChild(sheen);
+        const cL = mkEl(d, 'div', 'nf-sd-layer nf-sd-curtain-layer');
+        const c1 = mkEl(d, 'div', 'nf-sd-nordic-curtain');
+        const c2 = mkEl(d, 'div', 'nf-sd-nordic-sheen');
+        cL.appendChild(c1);
+        cL.appendChild(c2);
 
-        const dL = mkEl(d, 'div', 'nf-sd-layer nf-sd-dust-layer');
-        dL.appendChild(buildDustSvg(d));
+        const sL = mkEl(d, 'div', 'nf-sd-layer nf-sd-stars-layer');
+        sL.appendChild(buildStarsSvg(d));
 
         const calm = mkEl(d, 'div', 'nf-sd-calm-mask');
         const rings = mkEl(d, 'div', 'nf-sd-rings');
 
-        sg.appendChild(rL);
-        sg.appendChild(dL);
+        sg.appendChild(cL);
+        sg.appendChild(sL);
         sg.appendChild(calm);
         sg.appendChild(rings);
-        ribbonLayer = rL; dustLayer = dL; ringsEl = rings;
+        curtainLayer = cL; starsLayer = sL; ringsEl = rings;
         return sg;
       }
 
@@ -367,7 +357,7 @@
         if (!needF) {
           stopLoop(); clearRings();
           stage?.remove?.();
-          stage = st.stage = ribbonLayer = dustLayer = ringsEl = null;
+          stage = st.stage = curtainLayer = starsLayer = ringsEl = null;
           cRect = null;
         } else if (!stage) {
           stage = st.stage = buildStage();
