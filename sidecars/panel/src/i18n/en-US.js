@@ -470,7 +470,7 @@ export const I18N_MESSAGES_EN_US = Object.freeze({
   'settings.str.cliCapsuleToggle': 'CLI Bottom Capsule',
   'settings.str.thoughtTranslateToggle': 'Thinking Bilingual Translation',
   'settings.str.thoughtTranslateMode': 'Thinking Translation View',
-  'settings.str.keepThinkingExpanded': 'Keep Thinking Expanded',
+  'settings.str.keepThinkingExpanded': 'Keep Work/Steps/Thinking Expanded',
   'settings.str.thoughtModeBilingual': 'Bilingual',
   'settings.str.thoughtModeZhOnly': 'Chinese Only',
   'settings.str.show': 'Show',

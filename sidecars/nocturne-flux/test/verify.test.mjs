@@ -836,4 +836,112 @@ test('17. 全 App 宋体衬线字体 (Songti SC) 统一与源码自动热重载�
   assert.ok(cnt >= 15 && mtime > 0 && bytes > 50_000, `unexpected code signature: ${sig1}`);
 });
 
-console.log(`\nSummary: ${passed}/17 tests passed.`);
+test('18. 双宿主物理隔离 (IDE 零干扰) + 原子心跳租约锁防互杀 + 目标边界校验', () => {
+  const os = require('os');
+  const injectMod = require(path.join(ROOT, 'inject.js'));
+  const { isEligibleTarget } = require(path.join(ROOT, 'src/cdp/transport.cjs'));
+  const mcpSrc = fs.readFileSync(path.join(ROOT, 'mcp-entry.mjs'), 'utf8');
+  const injectSrc = fs.readFileSync(path.join(ROOT, 'inject.js'), 'utf8');
+
+  // 1) IDE 宿主指纹精准识别，避免桌面端与独立 IDE 插件双开互杀
+  assert.equal(injectMod.isIdeMcpHost({}), false);
+  assert.equal(injectMod.isIdeMcpHost({ NOCTURNE_FLUX_PLUGIN_DATA: '/tmp/app' }), false);
+  assert.equal(injectMod.isIdeMcpHost({ ANTIGRAVITY_VSCODE_HOST: '1' }), true);
+  assert.equal(injectMod.isIdeMcpHost({ VSCODE_PID: '2320' }), true);
+  assert.equal(injectMod.isIdeMcpHost({ VSCODE_ESM_ENTRYPOINT: 'vs/workbench/api/node/extensionHostProcess' }), true);
+  assert.equal(injectMod.isIdeMcpHost({ ANTIGRAVITY_VSCODE_HOST: '1', NOCTURNE_FLUX_ALLOW_IDE_HOST: '1' }), false);
+  assert.ok(mcpSrc.includes('isIdeMcpHost') && mcpSrc.includes('runInIdeStandby'), 'mcp-entry.mjs must isolate IDE host');
+  assert.ok(
+    !injectSrc.includes('stopExistingWatcher'),
+    'inject.js must no longer call stopExistingWatcher to SIGTERM-kill peers'
+  );
+  assert.ok(
+    injectSrc.includes("process.on('SIGTERM', () => void cleanup(false))"),
+    'SIGTERM must perform flicker-free cleanup(false) without stripping styles'
+  );
+
+  // 2) CDP 目标过滤严格锁定桌面端 Antigravity APP，显式拒绝所有 IDE 目标
+  assert.equal(
+    isEligibleTarget({
+      type: 'page',
+      title: '界面插件设计。 - Outside of Project - Antigravity',
+      url: 'http://127.0.0.1:62909/c/3356abf6-2fe0-416c-a40c-8dfc69ceabb3',
+      webSocketDebuggerUrl: 'ws://127.0.0.1:19222/devtools/page/1',
+    }),
+    true
+  );
+  assert.equal(
+    isEligibleTarget({
+      type: 'page',
+      title: 'IDE-SSH — Antigravity IDE',
+      url: 'vscode-file://vscode-app/Applications/Antigravity%20IDE.app/Contents/Resources/app/out/vs/workbench.html',
+      webSocketDebuggerUrl: 'ws://127.0.0.1:56045/devtools/page/2',
+    }),
+    false
+  );
+  assert.equal(
+    isEligibleTarget({
+      type: 'page',
+      title: 'Antigravity',
+      url: 'http://127.0.0.1:61558/c/14da7f08-ac9c-402b-9ed3-240ef4c0a5d6?extensionView=true',
+      webSocketDebuggerUrl: 'ws://127.0.0.1:56045/devtools/page/3',
+    }),
+    false
+  );
+
+  // 3) 原子心跳租约锁：双实例协作零互杀、peer 登记与主守护释放后自动无缝接管
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nf-lease-test-'));
+  try {
+    const lockFile = path.join(tmpDir, '.nocturne-flux.lock.json');
+    const peersFile = path.join(tmpDir, '.nocturne-flux.peers.json');
+    const legacyPidFile = path.join(tmpDir, '.nocturne-flux.pid');
+    fs.writeFileSync(legacyPidFile, '99999\n');
+
+    let now = 1_000_000;
+    const aliveSet = new Set([1001, 1002]);
+    const isAlive = (p) => aliveSet.has(p);
+
+    const mgrA = injectMod.createLeaseManager({
+      lockFile,
+      peersFile,
+      legacyPidFile,
+      leaseTtlMs: 14_000,
+      pid: 1001,
+      isPidAliveFn: isAlive,
+      nowFn: () => now,
+    });
+    const mgrB = injectMod.createLeaseManager({
+      lockFile,
+      peersFile,
+      legacyPidFile,
+      leaseTtlMs: 14_000,
+      pid: 1002,
+      isPidAliveFn: isAlive,
+      nowFn: () => now,
+    });
+
+    // A 首次拿到主租约并清理历史 .pid
+    const rA1 = mgrA.tryAcquireOrRenew();
+    assert.deepEqual(rA1, { acquired: true, leaderPid: 1001 });
+    assert.equal(fs.existsSync(legacyPidFile), false, 'legacy .pid file must be cleaned on lease acquire');
+
+    // B 尝试获取时自动礼让进入待机，绝不抢锁，并登记为存活 peer
+    now += 1000;
+    const rB1 = mgrB.tryAcquireOrRenew();
+    assert.deepEqual(rB1, { acquired: false, leaderPid: 1001 });
+    assert.equal(mgrA.hasAliveOtherPeer(), true, 'leader must detect alive standby peer');
+
+    // A 优雅释放后，B 立即无缝接管主租约，且不再有其他 peer
+    now += 1000;
+    mgrA.release();
+    aliveSet.delete(1001);
+    const rB2 = mgrB.tryAcquireOrRenew();
+    assert.deepEqual(rB2, { acquired: true, leaderPid: 1002 });
+    assert.equal(mgrB.hasAliveOtherPeer(), false);
+    mgrB.release();
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+console.log(`\nSummary: ${passed}/18 tests passed.`);

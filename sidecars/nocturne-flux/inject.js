@@ -5,7 +5,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { PORT_FILE } = require('./src/utils/fs-safe.cjs');
+const { PORT_FILE, writeFileAtomicNoSymlinkSync } = require('./src/utils/fs-safe.cjs');
 const { listPages, CdpSession } = require('./src/cdp/transport.cjs');
 const {
   SETTING_BINDING,
@@ -18,13 +18,200 @@ const ROOT_DIR = __dirname;
 const DATA_DIR = String(process.env.NOCTURNE_FLUX_PLUGIN_DATA || '').trim()
   ? path.resolve(String(process.env.NOCTURNE_FLUX_PLUGIN_DATA).trim())
   : ROOT_DIR;
-const PID_FILE = path.join(DATA_DIR, '.nocturne-flux.pid');
+const LEGACY_PID_FILE = path.join(DATA_DIR, '.nocturne-flux.pid');
+const LOCK_FILE = path.join(DATA_DIR, '.nocturne-flux.lock.json');
+const PEERS_FILE = path.join(DATA_DIR, '.nocturne-flux.peers.json');
+const LEASE_TTL_MS = 14_000;
+const HEARTBEAT_MS = 4_000;
 const WATCH = process.argv.includes('--watch');
 const MANAGED = process.argv.includes('--managed');
 const LOG_FILE = path.join(DATA_DIR, 'nocturne-flux-watch.log');
 const CODE_EXT_RE = /\.(?:js|cjs|mjs|css)$/i;
 const IGNORED_DIRS = new Set(['node_modules', '.git', 'test', 'tests']);
-const IGNORED_FILES = new Set(['config.json', '.nocturne-flux.pid', 'nocturne-flux-watch.log']);
+const IGNORED_FILES = new Set([
+  'config.json',
+  '.nocturne-flux.pid',
+  '.nocturne-flux.lock.json',
+  '.nocturne-flux.peers.json',
+  'nocturne-flux-watch.log',
+]);
+
+/**
+ * 判断当前 MCP 托管进程是否由 Antigravity IDE (VS Code 架构) 拉起。
+ * 桌面端 Nocturne Flux 仅专责 Antigravity Desktop APP，与独立插件 `antigravity-ide-plugin` 彻底隔离。
+ *
+ * @param {Record<string, string | undefined>} [env=process.env]
+ * @returns {boolean}
+ */
+function isIdeMcpHost(env = process.env) {
+  if (!env || typeof env !== 'object') return false;
+  if (String(env.NOCTURNE_FLUX_ALLOW_IDE_HOST || '').trim() === '1') return false;
+  if (String(env.ANTIGRAVITY_VSCODE_HOST || '').trim()) return true;
+  if (
+    String(env.VSCODE_ESM_ENTRYPOINT || '').trim() ||
+    String(env.VSCODE_PID || '').trim() ||
+    String(env.VSCODE_IPC_HOOK || '').trim() ||
+    String(env.VSCODE_NLS_CONFIG || '').trim()
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function isPidAlive(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  if (pid === process.pid) return true;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    return Boolean(err && err.code === 'EPERM');
+  }
+}
+
+/**
+ * 单实例原子心跳租约管理器（不互杀旧进程 + 支持平滑待机接管 + 多实例 peer 防误卸载）。
+ */
+function createLeaseManager({
+  lockFile = LOCK_FILE,
+  peersFile = PEERS_FILE,
+  legacyPidFile = LEGACY_PID_FILE,
+  leaseTtlMs = LEASE_TTL_MS,
+  pid = process.pid,
+  scriptPath = path.resolve(__filename),
+  isPidAliveFn = isPidAlive,
+  nowFn = Date.now,
+} = {}) {
+  const readJsonSafe = (filePath) => {
+    try {
+      if (!filePath || !fs.existsSync(filePath)) return null;
+      return JSON.parse(fs.readFileSync(filePath, 'utf8'));
+    } catch {
+      return null;
+    }
+  };
+
+  const writeJsonSafe = (filePath, payload) => {
+    try {
+      writeFileAtomicNoSymlinkSync(filePath, JSON.stringify(payload) + '\n', {
+        mkdir: true,
+        mode: 0o600,
+        fsync: false,
+        checkExistingRegular: false,
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  const readLease = () => readJsonSafe(lockFile);
+
+  const touchPeer = () => {
+    if (!peersFile) return;
+    const now = nowFn();
+    const cur = readJsonSafe(peersFile);
+    const next = {};
+    if (cur && typeof cur === 'object' && !Array.isArray(cur)) {
+      for (const [k, ts] of Object.entries(cur)) {
+        const p = Number(k);
+        const t = Number(ts);
+        if (Number.isInteger(p) && p > 0 && p !== pid && now - t < leaseTtlMs && isPidAliveFn(p)) {
+          next[String(p)] = t;
+        }
+      }
+    }
+    next[String(pid)] = now;
+    writeJsonSafe(peersFile, next);
+  };
+
+  const removePeer = () => {
+    if (!peersFile) return;
+    const now = nowFn();
+    const cur = readJsonSafe(peersFile);
+    if (!cur || typeof cur !== 'object' || Array.isArray(cur)) return;
+    const next = {};
+    for (const [k, ts] of Object.entries(cur)) {
+      const p = Number(k);
+      const t = Number(ts);
+      if (Number.isInteger(p) && p > 0 && p !== pid && now - t < leaseTtlMs && isPidAliveFn(p)) {
+        next[String(p)] = t;
+      }
+    }
+    if (Object.keys(next).length === 0) {
+      try { fs.unlinkSync(peersFile); } catch {}
+    } else {
+      writeJsonSafe(peersFile, next);
+    }
+  };
+
+  const hasAliveOtherPeer = () => {
+    if (!peersFile) return false;
+    const now = nowFn();
+    const cur = readJsonSafe(peersFile);
+    if (!cur || typeof cur !== 'object' || Array.isArray(cur)) return false;
+    for (const [k, ts] of Object.entries(cur)) {
+      const p = Number(k);
+      const t = Number(ts);
+      if (Number.isInteger(p) && p > 0 && p !== pid && now - t < leaseTtlMs && isPidAliveFn(p)) {
+        return true;
+      }
+    }
+    return false;
+  };
+
+  const tryAcquireOrRenew = () => {
+    const now = nowFn();
+    const cur = readLease();
+    if (
+      cur &&
+      Number(cur.pid) > 0 &&
+      Number(cur.pid) !== pid &&
+      isPidAliveFn(Number(cur.pid)) &&
+      now - Number(cur.heartbeatAt || 0) < leaseTtlMs
+    ) {
+      touchPeer();
+      return { acquired: false, leaderPid: Number(cur.pid) };
+    }
+    const payload = {
+      pid,
+      heartbeatAt: now,
+      startedAt: cur && Number(cur.pid) === pid ? Number(cur.startedAt || now) : now,
+      script: scriptPath,
+    };
+    const ok = writeJsonSafe(lockFile, payload);
+    if (ok) {
+      // 顺手移除旧版单 PID 锁，防止老脚本残留干扰
+      if (legacyPidFile) {
+        try { if (fs.existsSync(legacyPidFile)) fs.unlinkSync(legacyPidFile); } catch {}
+      }
+      touchPeer();
+      return { acquired: true, leaderPid: pid };
+    }
+    return { acquired: false, leaderPid: Number(cur?.pid || 0) };
+  };
+
+  const release = () => {
+    removePeer();
+    try {
+      const cur = readLease();
+      if (cur && Number(cur.pid) === pid && fs.existsSync(lockFile)) {
+        fs.unlinkSync(lockFile);
+      }
+    } catch {}
+  };
+
+  return {
+    lockFile,
+    peersFile,
+    readLease,
+    tryAcquireOrRenew,
+    touchPeer,
+    removePeer,
+    hasAliveOtherPeer,
+    release,
+  };
+}
 
 function computeFluxCodeSig(rootDir = ROOT_DIR) {
   let count = 0;
@@ -90,39 +277,6 @@ function readPort(portFile = PORT_FILE) {
   } catch {
     return null;
   }
-}
-
-function stopExistingWatcher() {
-  try {
-    if (!fs.existsSync(PID_FILE)) return;
-    const raw = fs.readFileSync(PID_FILE, 'utf8').trim();
-    const pid = raw.startsWith('{') ? Number(JSON.parse(raw).pid) : parseInt(raw, 10);
-    if (Number.isInteger(pid) && pid > 0 && pid !== process.pid) {
-      try {
-        process.kill(pid, 'SIGTERM');
-      } catch {}
-    }
-  } catch {}
-}
-
-function writePidLock() {
-  try {
-    ensureDataDir();
-    fs.writeFileSync(
-      PID_FILE,
-      JSON.stringify({ pid: process.pid, startedAt: Date.now(), script: path.resolve(__filename) }) + '\n',
-      { encoding: 'utf8', mode: 0o600 }
-    );
-  } catch {}
-}
-
-function clearPidLock() {
-  try {
-    if (!fs.existsSync(PID_FILE)) return;
-    const raw = fs.readFileSync(PID_FILE, 'utf8').trim();
-    const pid = raw.startsWith('{') ? Number(JSON.parse(raw).pid) : parseInt(raw, 10);
-    if (pid === process.pid) fs.unlinkSync(PID_FILE);
-  } catch {}
 }
 
 function buildAllChannelPayloads(cfg) {
@@ -232,9 +386,37 @@ async function injectOnce() {
 }
 
 async function runWatcher() {
-  stopExistingWatcher();
-  writePidLock();
+  // 宿主物理隔离：若被 Antigravity IDE (VS Code 架构) 通过 MCP 拉起，严禁争夺桌面端 APP 锁或操作 APP 窗口。
+  // 保持静默挂起而非立即退出，避免旧版 IDE mcp-entry.mjs 触发反复重生。
+  if (MANAGED && isIdeMcpHost(process.env)) {
+    log(`检测到当前由 Antigravity IDE 宿主拉起 (PID ${process.pid})，已自动进入纯静默隔离模式（不连接 APP 端口、不抢锁、不卸载桌面端美化）。`);
+    const exitQuietly = () => process.exit(0);
+    process.on('SIGTERM', exitQuietly);
+    process.on('SIGINT', exitQuietly);
+    if (process.stdin) {
+      process.stdin.on('data', (chunk) => {
+        if (String(chunk || '').includes('SHUTDOWN_DISPOSE')) exitQuietly();
+      });
+      process.stdin.on('end', exitQuietly);
+      process.stdin.on('close', exitQuietly);
+      process.stdin.resume();
+    }
+    const keepAlive = setInterval(() => {}, 60_000);
+    keepAlive.unref?.();
+    return;
+  }
+
   store.ensureConfigExists();
+  const leaseMgr = createLeaseManager();
+  const firstAcquire = leaseMgr.tryAcquireOrRenew();
+  let isLeader = firstAcquire.acquired;
+  let standbyLogged = false;
+  if (!isLeader) {
+    log(`检测到另一个桌面端 Nocturne Flux 守护正在运行 (PID ${firstAcquire.leaderPid})，本进程 (PID ${process.pid}) 自动进入零冲突待机模式（不互杀）。`);
+    standbyLogged = true;
+  } else {
+    log(`Nocturne Flux v${builder.version} 桌面端守护启动 (PID ${process.pid})，等待 Antigravity APP 窗口...`);
+  }
 
   const entries = new Map(); // page.id -> { session, scriptIds, title }
   let currentCfg = store.readConfig();
@@ -263,8 +445,15 @@ async function runWatcher() {
     }
   };
 
+  const detachAllSessionsLocally = () => {
+    for (const entry of entries.values()) {
+      try { entry.session.close(); } catch {}
+    }
+    entries.clear();
+  };
+
   const attachPage = async (page) => {
-    if (entries.has(page.id)) return;
+    if (entries.has(page.id) || !isLeader) return;
     let session = null;
     try {
       session = await CdpSession.connect(page.webSocketDebuggerUrl, 4000);
@@ -281,7 +470,7 @@ async function runWatcher() {
       };
 
       session.on('Runtime.bindingCalled', (params) => {
-        if (!params || params.name !== SETTING_BINDING) return;
+        if (!params || params.name !== SETTING_BINDING || !isLeader) return;
         const next = applySettingPayload(params.payload);
         if (next) {
           currentCfg = next;
@@ -313,8 +502,10 @@ async function runWatcher() {
       }
     } catch {}
   };
+  updateCfgSigFromDisk();
+
   const poll = async () => {
-    if (shuttingDown || pollInFlight) return;
+    if (shuttingDown || pollInFlight || !isLeader) return;
     pollInFlight = true;
     try {
       try {
@@ -375,29 +566,52 @@ async function runWatcher() {
     }
   };
 
+  const hbTimer = setInterval(() => {
+    if (shuttingDown) return;
+    const res = leaseMgr.tryAcquireOrRenew();
+    if (isLeader) {
+      if (!res.acquired) {
+        isLeader = false;
+        detachAllSessionsLocally();
+        log(`租约已由新主守护 (PID ${res.leaderPid}) 接管，本进程切换为零冲突待机模式。`);
+      }
+    } else if (res.acquired) {
+      isLeader = true;
+      standbyLogged = false;
+      log(`原主守护已释放租约，当前进程 (PID ${process.pid}) 自动无缝接管桌面端 Nocturne Flux 守护。`);
+      void poll();
+    } else if (!standbyLogged) {
+      standbyLogged = true;
+    }
+  }, HEARTBEAT_MS);
+  hbTimer.unref?.();
+
   const cleanup = async (disposeWindows = false) => {
     if (shuttingDown) return;
     shuttingDown = true;
     clearInterval(timer);
-    if (disposeWindows) {
+    clearInterval(hbTimer);
+
+    // 只有当前仍是活跃主守护、且无其他桌面端存活待机实例接管时，才在明确 SHUTDOWN_DISPOSE 下无痕卸载 DOM
+    const shouldDisposeDom = Boolean(disposeWindows && isLeader && !leaseMgr.hasAliveOtherPeer());
+    if (isLeader) {
       for (const entry of entries.values()) {
         if (entry.session.closed) continue;
         try {
-          for (const id of Object.values(entry.scriptIds || {})) {
-            if (id) {
-              await entry.session.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: id }).catch(() => {});
+          if (shouldDisposeDom) {
+            for (const id of Object.values(entry.scriptIds || {})) {
+              if (id) {
+                await entry.session.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: id }).catch(() => {});
+              }
             }
+            await entry.session.evaluate(builder.REMOVE_ALL_EXPRESSION).catch(() => {});
           }
-          await entry.session.evaluate(builder.REMOVE_ALL_EXPRESSION).catch(() => {});
         } catch {}
       }
     }
-    for (const entry of entries.values()) {
-      try { entry.session.close(); } catch {}
-    }
-    entries.clear();
-    clearPidLock();
-    log('Nocturne Flux 守护进程已停止。');
+    detachAllSessionsLocally();
+    leaseMgr.release();
+    log('Nocturne Flux 守护进程已安全停止。');
     process.exit(0);
   };
 
@@ -418,12 +632,12 @@ async function runWatcher() {
     process.stdin.on('close', () => void cleanup(sawDispose));
   }
 
-  process.on('SIGINT', () => void cleanup(true));
-  process.on('SIGTERM', () => void cleanup(true));
+  // SIGTERM / SIGINT 始终走零闪白平滑退出（绝不卸载窗口样式导致闪黑）；显式卸载请走 SHUTDOWN_DISPOSE 或 remove.js
+  process.on('SIGINT', () => void cleanup(false));
+  process.on('SIGTERM', () => void cleanup(false));
 
-  log(`Nocturne Flux v${builder.version} 守护启动 (PID ${process.pid})，等待 Antigravity 窗口...`);
-  await poll();
   const timer = setInterval(poll, 1500);
+  if (isLeader) await poll();
 }
 
 if (require.main === module) {
@@ -433,4 +647,12 @@ if (require.main === module) {
   });
 }
 
-module.exports = { readPort, buildAllChannelPayloads, applySettingPayload, computeFluxCodeSig };
+module.exports = {
+  readPort,
+  buildAllChannelPayloads,
+  applySettingPayload,
+  computeFluxCodeSig,
+  isIdeMcpHost,
+  isPidAlive,
+  createLeaseManager,
+};

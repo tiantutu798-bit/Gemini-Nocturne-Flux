@@ -15,6 +15,10 @@ import { normalizeThoughtTranslationMode } from '../../../shared/settings-normal
 const THOUGHT_ZH_STYLE_ID = 'ag-usage-monitor-thought-zh-styles';
 const THOUGHT_ZH_ATTR = 'data-ag-thought-zh';
 const THOUGHT_TRIGGER_SEL = '[data-testid="thinking-collapsible-trigger"]';
+const WORKED_TRIGGER_SEL = '[data-testid="worked-for-collapsible"]';
+const TOOL_GROUP_TRIGGER_SEL = '[data-testid="tool-group-collapsible"]';
+const EXPANDABLE_BUTTON_QUERY_SEL =
+  '[data-testid="worked-for-collapsible"], [data-testid="tool-group-collapsible"], [data-testid="thinking-collapsible-trigger"], [data-testid="autoscroll-viewport"] button[aria-expanded], [data-testid="conversation-view"] button[aria-expanded]';
 const THOUGHT_STREAM_DEBOUNCE_MS = 550;
 const THOUGHT_STREAM_MAX_WAIT_MS = 1800;
 const THOUGHT_CLIENT_CACHE_LIMIT = 600;
@@ -22,6 +26,7 @@ const THOUGHT_MAX_PARAGRAPHS = 24;
 const THOUGHT_AUTO_EXPAND_COOLDOWN_MS = 120;
 const THOUGHT_AUTO_EXPAND_WINDOW_MS = 3000;
 const THOUGHT_AUTO_EXPAND_MAX_ATTEMPTS = 3;
+const THOUGHT_AUTO_EXPAND_BATCH_LIMIT = 8;
 const THOUGHT_COLLAPSED_KEYS_LIMIT = 500;
 
 const THOUGHT_SANS_STACK =
@@ -247,6 +252,75 @@ function readThoughtReactFiber(el) {
   return null;
 }
 
+/**
+ * 判断一个 DOM 元素是否属于需要默认保持展开的三级思考/步骤折叠标题：
+ * - 第一级：`[data-testid="worked-for-collapsible"]`（已工作 Xm）
+ * - 第二级：`[data-testid="tool-group-collapsible"]` 或对话流中的步骤/工具分组按钮（如 `Explored files, ran commands`）
+ * - 第三级：`[data-testid="thinking-collapsible-trigger"]`（思考了 XX 秒）
+ *
+ * 严格排除单条命令执行行（`div[role="button"]`）、弹窗/菜单按钮（`[aria-haspopup]`）、图标动作按钮（`.agy-button`）
+ * 以及输入框、侧栏、文件变更卡片中的无关控件。
+ *
+ * @param {unknown} el
+ * @returns {boolean}
+ */
+export function isKeepExpandedCollapsibleTrigger(el) {
+  if (!el || typeof el !== 'object' || el.nodeType !== 1) return false;
+  const tag = String(el.tagName || '').toUpperCase();
+  if (tag !== 'BUTTON') return false;
+  if (typeof el.hasAttribute === 'function' ? !el.hasAttribute('aria-expanded') : el.getAttribute?.('aria-expanded') == null) {
+    return false;
+  }
+
+  const tid = String(el.getAttribute?.('data-testid') || '').trim();
+  if (
+    tid === 'worked-for-collapsible' ||
+    tid === 'tool-group-collapsible' ||
+    tid === 'thinking-collapsible-trigger'
+  ) {
+    return true;
+  }
+  // 带有其他显式 data-testid 的按钮（如 model-selector-trigger / add-context-button 等）不自动展开
+  if (tid) return false;
+
+  // 排除任何弹窗/下拉菜单触发器与图标动作按钮（如 Fork 对话、复制、更多等）
+  if (el.getAttribute?.('aria-haspopup')) return false;
+  const cls = String(el.className || '');
+  if (/\bagy-button\b/.test(cls)) return false;
+
+  // 排除非对话步骤区域内的按钮（注意 sidebar-split 是整个主窗口根容器，不能排除；仅排除左侧边栏 conversation-list-sidebar 与后台任务完成通知 system-message-row）
+  if (
+    typeof el.closest === 'function' &&
+    el.closest(
+      '[data-testid="agent-input-box"],[data-testid="changed-files-card"],[data-testid="conversation-list-sidebar"],[data-testid="system-message-row"],[data-testid="background-task-command"],[role="dialog"],[role="menu"],[data-ag-owned="1"],[data-ag-thought-zh="1"]'
+    )
+  ) {
+    return false;
+  }
+
+  const text = String(el.textContent || '').replace(/\s+/g, ' ').trim();
+  if (!text) return false;
+
+  const inWorkedBody =
+    typeof el.closest === 'function' && Boolean(el.closest(`${WORKED_TRIGGER_SEL} + div`));
+  const inConvStream =
+    inWorkedBody ||
+    (typeof el.closest === 'function' &&
+      Boolean(el.closest('[data-testid="autoscroll-viewport"],[data-testid="conversation-view"]')));
+  if (!inConvStream) return false;
+
+  // Antigravity 步骤分组折叠标题 (J0 组件) 具备撑满整行左对齐标题特征，或直接位于「已工作」内容区内部
+  const hasFullRowCollapsibleStyle = /\bw-full\b/.test(cls) && /\btext-left\b/.test(cls);
+  return hasFullRowCollapsibleStyle || inWorkedBody;
+}
+
+function getCollapsibleTriggerTier(el) {
+  const tid = String(el?.getAttribute?.('data-testid') || '').trim();
+  if (tid === 'worked-for-collapsible') return 1;
+  if (tid === 'thinking-collapsible-trigger') return 3;
+  return 2;
+}
+
 function resolveThoughtTriggerStableKey(triggerEl) {
   if (!triggerEl || typeof triggerEl !== 'object') return '';
   let convId = '';
@@ -257,13 +331,12 @@ function resolveThoughtTriggerStableKey(triggerEl) {
   if (!convId && typeof window !== 'undefined') {
     convId = String(window.location?.pathname || '').trim();
   }
-  const explicitId = String(
+  const explicitStepAttr = String(
     triggerEl.getAttribute?.('data-step-index') ||
       triggerEl.getAttribute?.('data-step-id') ||
-      triggerEl.id ||
       ''
   ).trim();
-  if (explicitId) return `${convId}::attr:${explicitId}`;
+  if (explicitStepAttr) return `${convId}::attr:${explicitStepAttr}`;
 
   try {
     for (let depth = 0, fiber = readThoughtReactFiber(triggerEl); depth < 12 && fiber; depth += 1, fiber = fiber.return) {
@@ -291,6 +364,9 @@ function resolveThoughtTriggerStableKey(triggerEl) {
       }
     }
   } catch {}
+
+  const domId = String(triggerEl.id || '').trim();
+  if (domId) return `${convId}::id:${domId}`;
   return '';
 }
 
@@ -327,12 +403,9 @@ function isTriggerUserCollapsed(triggerEl) {
 
 function findThoughtTriggerFromTarget(target) {
   if (!target || typeof target !== 'object') return null;
-  if (typeof target.closest === 'function') {
-    return target.closest(THOUGHT_TRIGGER_SEL);
-  }
-  let cur = target;
+  let cur = target.nodeType === 1 ? target : target.parentElement || target.parentNode;
   while (cur && cur.nodeType === 1) {
-    if (cur.getAttribute?.('data-testid') === 'thinking-collapsible-trigger') return cur;
+    if (isKeepExpandedCollapsibleTrigger(cur)) return cur;
     cur = cur.parentElement || cur.parentNode;
   }
   return null;
@@ -1091,6 +1164,32 @@ function processExpandedThoughtPanel(rootDoc, triggerEl, contentEl, globalMode) 
  *   translateFn?: (payload: any) => Promise<any>,
  * }} [options]
  */
+function scheduleAutoExpandRecheck(rootDoc, settingsForRecheck, delayMs = 40) {
+  if (!rootDoc || pendingAutoExpandRecheckTimers.has(rootDoc)) return;
+  const tid = setTimeout(() => {
+    pendingAutoExpandRecheckTimers.delete(rootDoc);
+    syncThoughtTranslationsInViewport({ rootDoc, settings: settingsForRecheck });
+  }, Math.max(16, delayMs));
+  pendingAutoExpandRecheckTimers.set(rootDoc, tid);
+}
+
+function collectKeepExpandedTriggers(rootDoc) {
+  if (!rootDoc?.querySelectorAll) return [];
+  const raw = Array.from(rootDoc.querySelectorAll(EXPANDABLE_BUTTON_QUERY_SEL));
+  const seen = new Set();
+  const matched = [];
+  for (const el of raw) {
+    if (!el || seen.has(el)) continue;
+    seen.add(el);
+    if (isKeepExpandedCollapsibleTrigger(el)) {
+      matched.push(el);
+    }
+  }
+  // 优先由外向内展开：第 1 级（已工作）→ 第 2 级（Explored / 工具分组）→ 第 3 级（思考了）
+  matched.sort((a, b) => getCollapsibleTriggerTier(a) - getCollapsibleTriggerTier(b));
+  return matched;
+}
+
 export function syncThoughtTranslationsInViewport({
   rootDoc = typeof document !== 'undefined' ? document : null,
   settings = null,
@@ -1125,20 +1224,42 @@ export function syncThoughtTranslationsInViewport({
     removeThoughtZhStyles(rootDoc);
   }
 
-  const triggers = Array.from(rootDoc.querySelectorAll(THOUGHT_TRIGGER_SEL));
+  // 1) 三级联展：已工作 (Level 1) → Explored / 工具分组 (Level 2) → 思考了 (Level 3)
+  if (keepExpanded) {
+    const collapsibleTriggers = collectKeepExpandedTriggers(rootDoc);
+    let expandedInBatch = 0;
+    let needsCascadeRecheck = false;
+    for (const trigger of collapsibleTriggers) {
+      const expanded = trigger?.getAttribute?.('aria-expanded') === 'true';
+      if (expanded) {
+        autoExpandAttemptMap.delete(trigger);
+        continue;
+      }
+      if (expandedInBatch >= THOUGHT_AUTO_EXPAND_BATCH_LIMIT) {
+        if (!isTriggerUserCollapsed(trigger)) {
+          needsCascadeRecheck = true;
+        }
+        continue;
+      }
+      if (tryAutoExpandThoughtTrigger(trigger, rootDoc, settings)) {
+        expandedInBatch += 1;
+        // 外层（已工作 / 工具分组）刚展开后，内层思考块可能异步渲染挂载，安排一次级联补检
+        if (getCollapsibleTriggerTier(trigger) < 3) {
+          needsCascadeRecheck = true;
+        }
+      }
+    }
+    if (needsCascadeRecheck) {
+      scheduleAutoExpandRecheck(rootDoc, settings, 40);
+    }
+  }
+
+  // 2) 对所有当前已展开的「思考了」区块执行中文翻译与对照渲染
+  const thoughtTriggers = Array.from(rootDoc.querySelectorAll(THOUGHT_TRIGGER_SEL));
   const currentExpandedPanels = new Set();
 
-  for (const trigger of triggers) {
-    let expanded = trigger?.getAttribute?.('aria-expanded') === 'true';
-    if (!expanded && keepExpanded) {
-      if (tryAutoExpandThoughtTrigger(trigger, rootDoc, settings)) {
-        // 若宿主同步更新了 aria-expanded，立即顺势进入展开后的翻译逻辑
-        expanded = trigger?.getAttribute?.('aria-expanded') === 'true';
-      }
-    } else if (expanded) {
-      autoExpandAttemptMap.delete(trigger);
-    }
-
+  for (const trigger of thoughtTriggers) {
+    const expanded = trigger?.getAttribute?.('aria-expanded') === 'true';
     const contentEl = trigger?.nextElementSibling;
     if (!contentEl) continue;
     if (!expanded) {

@@ -738,11 +738,19 @@ export function createWindowBridgeController(options) {
     launcherFsOps = null,
     allowDesktopLauncherInTest = false,
     existsHostFn = existsSync,
+    isPidAliveFn = null,
     WebSocketImpl = globalThis.WebSocket,
   } = options || {};
 
+  const peersFilePath = leaseFilePath ? join(dirname(leaseFilePath), 'window-bridge-peers.json') : '';
+  const LEASE_TTL_MS = 9000;
+  const PEER_TTL_MS = 12_000;
+
   function isPidAlive(pid) {
     if (!Number.isInteger(pid) || pid <= 0) return false;
+    if (typeof isPidAliveFn === 'function') {
+      return Boolean(isPidAliveFn(pid));
+    }
     if (pid === process.pid) return true;
     try {
       process.kill(pid, 0);
@@ -750,6 +758,94 @@ export function createWindowBridgeController(options) {
     } catch (err) {
       return err?.code === 'EPERM';
     }
+  }
+
+  function hasFreshForeignLease(bundleVersion = '') {
+    if (!leaseFilePath) return false;
+    const lease = loadJson(leaseFilePath, null);
+    const leasePid = Number(lease?.pid || 0);
+    const leaseAgeMs = nowFn() - Number(lease?.updatedAtMs || 0);
+    if (!(leasePid > 0 && leasePid !== process.pid && leaseAgeMs >= 0 && leaseAgeMs < LEASE_TTL_MS && isPidAlive(leasePid))) {
+      return false;
+    }
+    if (!bundleVersion) return true;
+    const leaseVerNum = Number(lease?.bundleVersion) || 0;
+    const myVerNum = Number(bundleVersion) || 0;
+    return (
+      leaseVerNum > myVerNum ||
+      leaseVerNum === myVerNum ||
+      String(lease?.bundleVersion || '') === String(bundleVersion)
+    );
+  }
+
+  function touchPeerHeartbeat() {
+    if (!peersFilePath) return;
+    const now = nowFn();
+    const cur = loadJson(peersFilePath, null);
+    const next = {};
+    if (cur && typeof cur === 'object' && !Array.isArray(cur)) {
+      for (const [k, ts] of Object.entries(cur)) {
+        const p = Number(k);
+        const t = Number(ts);
+        if (Number.isInteger(p) && p > 0 && p !== process.pid && now - t >= 0 && now - t < PEER_TTL_MS && isPidAlive(p)) {
+          next[String(p)] = t;
+        }
+      }
+    }
+    next[String(process.pid)] = now;
+    saveJson(peersFilePath, next);
+  }
+
+  function removePeerHeartbeat() {
+    if (!peersFilePath) return;
+    const now = nowFn();
+    const cur = loadJson(peersFilePath, null);
+    if (!cur || typeof cur !== 'object' || Array.isArray(cur)) return;
+    const next = {};
+    for (const [k, ts] of Object.entries(cur)) {
+      const p = Number(k);
+      const t = Number(ts);
+      if (Number.isInteger(p) && p > 0 && p !== process.pid && now - t >= 0 && now - t < PEER_TTL_MS && isPidAlive(p)) {
+        next[String(p)] = t;
+      }
+    }
+    if (Object.keys(next).length === 0) {
+      try {
+        if (existsSync(peersFilePath)) unlinkSync(peersFilePath);
+      } catch {}
+    } else {
+      saveJson(peersFilePath, next);
+    }
+  }
+
+  function hasAliveOtherPeer() {
+    if (!peersFilePath) return false;
+    const now = nowFn();
+    const cur = loadJson(peersFilePath, null);
+    if (!cur || typeof cur !== 'object' || Array.isArray(cur)) return false;
+    for (const [k, ts] of Object.entries(cur)) {
+      const p = Number(k);
+      const t = Number(ts);
+      if (Number.isInteger(p) && p > 0 && p !== process.pid && now - t >= 0 && now - t < PEER_TTL_MS && isPidAlive(p)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function releaseOwnLease() {
+    if (!leaseFilePath) return;
+    try {
+      const cur = loadJson(leaseFilePath, null);
+      if (cur && Number(cur.pid) === process.pid) {
+        // 保留粘性 bridgePort/bridgeToken 供热重载或接管方无缝复用，同时将 pid/updatedAtMs 归零释放租约所有权
+        saveJson(leaseFilePath, {
+          ...cur,
+          pid: 0,
+          updatedAtMs: 0,
+        });
+      }
+    } catch {}
   }
 
   let server = null;
@@ -1049,13 +1145,14 @@ export function createWindowBridgeController(options) {
       const addr = srv.address();
       bridgePort = typeof addr === 'object' && addr ? Number(addr.port || 0) : 0;
       server = srv;
-      if (leaseFilePath && bridgePort > 0) {
+      const curBundleVer = String(getBundleVersionFn() || '');
+      if (leaseFilePath && bridgePort > 0 && !hasFreshForeignLease(curBundleVer)) {
         saveJson(leaseFilePath, {
           pid: process.pid,
-          bundleVersion: String(getBundleVersionFn() || ''),
+          bundleVersion: curBundleVer,
           bridgePort,
           bridgeToken,
-          updatedAtMs: Date.now(),
+          updatedAtMs: nowFn(),
         });
       }
       return { port: bridgePort, token: bridgeToken };
@@ -1331,8 +1428,8 @@ export function createWindowBridgeController(options) {
       const lease = loadJson(leaseFilePath, null);
       currentLease = lease;
       const leasePid = Number(lease?.pid || 0);
-      const leaseAgeMs = Date.now() - Number(lease?.updatedAtMs || 0);
-      if (leasePid > 0 && leasePid !== process.pid && leaseAgeMs >= 0 && leaseAgeMs < 9000 && isPidAlive(leasePid)) {
+      const leaseAgeMs = nowFn() - Number(lease?.updatedAtMs || 0);
+      if (leasePid > 0 && leasePid !== process.pid && leaseAgeMs >= 0 && leaseAgeMs < LEASE_TTL_MS && isPidAlive(leasePid)) {
         const leaseVerNum = Number(lease?.bundleVersion) || 0;
         const myVerNum = Number(bundleVersion) || 0;
         if (leaseVerNum > myVerNum) {
@@ -1340,6 +1437,7 @@ export function createWindowBridgeController(options) {
           return { ok: false, enabled: true, reason: 'older_than_leader', injected: 0 };
         }
         if (leaseVerNum === myVerNum || String(lease?.bundleVersion || '') === bundleVersion) {
+          touchPeerHeartbeat();
           const mergedConfigured = Boolean(
             lease?.launcherConfigured || lease?.argvConfigured || launcherConfigured || argvConfigured
           );
@@ -1352,13 +1450,14 @@ export function createWindowBridgeController(options) {
             argvConfigured: mergedConfigured,
             launcherConfigured: mergedConfigured,
             canRelaunch: Boolean(lease?.canRelaunch ?? canRelaunch),
-            updatedAtMs: Date.now(),
+            updatedAtMs: nowFn(),
           };
           return { ok: true, enabled: true, reason: 'follower_yield', leaderPid: leasePid, injected: 0 };
         }
       }
       leasedBySelf = true;
       lastPersistedLeaseSig = '';
+      touchPeerHeartbeat();
       saveJson(leaseFilePath, {
         pid: process.pid,
         bundleVersion,
@@ -1371,7 +1470,7 @@ export function createWindowBridgeController(options) {
         argvConfigured: Boolean(argvConfigured || launcherConfigured),
         launcherConfigured: Boolean(launcherConfigured || argvConfigured),
         canRelaunch: Boolean(canRelaunch),
-        updatedAtMs: Date.now(),
+        updatedAtMs: nowFn(),
       });
     }
 
@@ -1840,7 +1939,13 @@ export function createWindowBridgeController(options) {
         curSettings.windowMountMode,
         curSettings.enableWindowOverlay
       );
-      if (curSettings.enableWindowOverlay !== false && mountMode !== 'sidebar') {
+      const curBundleVer = String(getBundleVersionFn() || '');
+      // 仅当磁盘无其他活跃主守护时才提前启动回环桥接端口，避免 follower 抢覆 leader 租约与多占端口
+      if (
+        curSettings.enableWindowOverlay !== false &&
+        mountMode !== 'sidebar' &&
+        !hasFreshForeignLease(curBundleVer)
+      ) {
         ensureBridgeServer().catch(() => {});
       }
     }
@@ -1865,7 +1970,13 @@ export function createWindowBridgeController(options) {
       clearTimeout(pollTimer);
       pollTimer = null;
     }
-    if (disposeWindows && (hadInjectedTargets || hadInjectedChatFrames || hadContextWindows)) {
+    // 多实例防误拆：若另一个存活同插件进程正持有租约或在后台待机接管，仅释放自身租约而不卸载仍在使用的窗口
+    const canDisposeWindows = Boolean(
+      disposeWindows &&
+        (hadInjectedTargets || hadInjectedChatFrames || hadContextWindows) &&
+        (!leaseFilePath || (!hasFreshForeignLease('') && !hasAliveOtherPeer()))
+    );
+    if (canDisposeWindows) {
       const prevStopped = stopped;
       stopped = false;
       try {
@@ -1901,6 +2012,8 @@ export function createWindowBridgeController(options) {
     hadInjectedTargets = false;
     hadInjectedChatFrames = false;
     hadContextWindows = false;
+    removePeerHeartbeat();
+    releaseOwnLease();
     if (server) {
       const srv = server;
       server = null;

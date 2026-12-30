@@ -6484,3 +6484,93 @@ test('Anti-flicker invariants: idempotent applyAppearanceToRoot, CapsuleBarWidge
     'telemetry-builder must keep short-TTL lastValidUserStatusCache to avoid transient -- flashes'
   );
 });
+
+test('Window bridge lease isolation: follower does not overwrite leader lease or dispose active peer windows on exit', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-bridge-isolation-'));
+  try {
+    const leaseFile = path.join(tmpDir, 'window-bridge-lease.json');
+    const peersFile = path.join(tmpDir, 'window-bridge-peers.json');
+    const now = Date.now();
+    const foreignLeaderPid = process.pid + 777;
+
+    // 1) 模拟已存在活跃主守护（foreignLeaderPid），验证 follower.start() 不会抢覆 lease 也不会启动冗余桥接端口
+    fs.writeFileSync(
+      leaseFile,
+      JSON.stringify({
+        pid: foreignLeaderPid,
+        bundleVersion: '999999',
+        bridgePort: 54321,
+        bridgeToken: 'a'.repeat(64),
+        syncState: 'active',
+        aliveCount: 1,
+        targets: 1,
+        updatedAtMs: now,
+      })
+    );
+
+    const follower = createWindowBridgeController({
+      handleApiRequest: async () => ({ status: 200, body: '{}' }),
+      readAssetFn: async () => '',
+      getSettingsFn: () => ({ enableWindowOverlay: true, windowMountMode: 'topbar' }),
+      getBundleVersionFn: () => '999999',
+      leaseFilePath: leaseFile,
+      autoConfigureIdeArgv: false,
+      isPidAliveFn: (p) => p === process.pid || p === foreignLeaderPid,
+      nowFn: () => now + 500,
+    });
+
+    follower.start();
+    const syncRes = await follower.syncAllWindows();
+    assert.equal(syncRes.reason, 'follower_yield');
+    assert.equal(syncRes.leaderPid, foreignLeaderPid);
+    assert.equal(follower.getBridgeInfo().running, false, 'Follower must not spawn redundant loopback bridge server');
+    const leaseAfterFollower = JSON.parse(fs.readFileSync(leaseFile, 'utf8'));
+    assert.equal(leaseAfterFollower.pid, foreignLeaderPid, 'Follower must not overwrite leader PID in lease file');
+    assert.equal(leaseAfterFollower.bridgePort, 54321, 'Follower must not overwrite leader bridgePort in lease file');
+    assert.ok(fs.existsSync(peersFile), 'Follower must register its heartbeat in peers file');
+
+    await follower.stop({ disposeWindows: true });
+    // follower 退出绝不能删除 leader 的 lease
+    assert.equal(JSON.parse(fs.readFileSync(leaseFile, 'utf8')).pid, foreignLeaderPid);
+
+    // 2) 模拟本进程持有 lease，但存在另一存活待机 peer：调用 stop({ disposeWindows: true }) 必须释放 lease 且跳过窗口卸载
+    const peerPid = process.pid + 888;
+    fs.writeFileSync(
+      leaseFile,
+      JSON.stringify({
+        pid: process.pid,
+        bundleVersion: '999999',
+        bridgePort: 54322,
+        bridgeToken: 'b'.repeat(64),
+        syncState: 'active',
+        updatedAtMs: now,
+      })
+    );
+    fs.writeFileSync(peersFile, JSON.stringify({ [String(peerPid)]: now, [String(process.pid)]: now }));
+
+    let wsCalled = 0;
+    const leaderWithPeer = createWindowBridgeController({
+      handleApiRequest: async () => ({ status: 200, body: '{}' }),
+      readAssetFn: async () => '',
+      getSettingsFn: () => ({ enableWindowOverlay: true, windowMountMode: 'topbar' }),
+      getBundleVersionFn: () => '999999',
+      leaseFilePath: leaseFile,
+      autoConfigureIdeArgv: false,
+      env: { ANTIGRAVITY_DEVTOOLS_PORT: '19222' },
+      isPidAliveFn: (p) => p === process.pid || p === peerPid,
+      nowFn: () => now + 500,
+      WebSocketImpl: class MockWS {
+        constructor() {
+          wsCalled += 1;
+        }
+      },
+    });
+    await leaderWithPeer.stop({ disposeWindows: true });
+    assert.equal(wsCalled, 0, 'Leader exiting while another alive peer exists must not dispose live windows');
+    const releasedLease = JSON.parse(fs.readFileSync(leaseFile, 'utf8'));
+    assert.equal(releasedLease.pid, 0, 'Exiting leader must release lease ownership for immediate handoff');
+    assert.equal(releasedLease.bridgePort, 54322, 'Released lease must preserve sticky bridgePort for handoff/hot-reload');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

@@ -26,6 +26,21 @@ const SUPPORTED_MCP_VERSIONS = new Set([
 ]);
 const DEFAULT_MCP_VERSION = '2025-03-26';
 
+export function isIdeMcpHost(env = process.env) {
+  if (!env || typeof env !== 'object') return false;
+  if (String(env.NOCTURNE_FLUX_ALLOW_IDE_HOST || '').trim() === '1') return false;
+  if (String(env.ANTIGRAVITY_VSCODE_HOST || '').trim()) return true;
+  if (
+    String(env.VSCODE_ESM_ENTRYPOINT || '').trim() ||
+    String(env.VSCODE_PID || '').trim() ||
+    String(env.VSCODE_IPC_HOOK || '').trim() ||
+    String(env.VSCODE_NLS_CONFIG || '').trim()
+  ) {
+    return true;
+  }
+  return false;
+}
+
 export function readFluxServerVersion() {
   try {
     if (existsSync(PKG_PATH)) {
@@ -85,6 +100,9 @@ export function handleMcpJsonRpcMessage(msg, serverVersion = '1.0.0') {
 
 function startFluxMcpSupervisor() {
   const serverVersion = readFluxServerVersion();
+  // 宿主边界隔离：桌面端 Nocturne Flux 仅在 Antigravity Desktop APP 下拉起守护；
+  // 当被 Antigravity IDE (VS Code 架构) 拉起时，仅保持 0-Tool MCP 占位，绝不拉起桌面端美化进程与独立 IDE 插件抢锁。
+  const runInIdeStandby = isIdeMcpHost(process.env);
   let shuttingDown = false;
   let daemonChild = null;
   let respawnTimer = null;
@@ -92,7 +110,7 @@ function startFluxMcpSupervisor() {
   let lastSpawnMs = 0;
 
   function spawnDaemon() {
-    if (shuttingDown) return;
+    if (shuttingDown || runInIdeStandby) return;
     lastSpawnMs = Date.now();
     const child = spawn(process.execPath, [DAEMON_SCRIPT_PATH, '--watch', '--managed'], {
       cwd: FLUX_DIR,
@@ -244,7 +262,9 @@ function startFluxMcpSupervisor() {
   process.on('SIGINT', shutdownSupervisor);
   process.stdin.resume();
 
-  spawnDaemon();
+  if (!runInIdeStandby) {
+    spawnDaemon();
+  }
 }
 
 const invokedPath = process.argv[1] ? resolve(process.argv[1]) : '';

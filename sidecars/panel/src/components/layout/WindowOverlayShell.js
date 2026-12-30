@@ -47,6 +47,7 @@ import {
 } from '../widgets/TurnUsageCardWidget.js';
 import {
   disposeThoughtTranslationsInViewport,
+  isKeepExpandedCollapsibleTrigger,
   syncThoughtTranslationsInViewport,
 } from '../widgets/ThoughtTranslatorWidget.js';
 import { LiveActivityWidget } from '../widgets/LiveActivityWidget.js';
@@ -2925,10 +2926,12 @@ export function mountWindowOverlay() {
             records.length > 0 &&
             records.every((r) => r?.type === 'attributes' && r?.attributeName === 'aria-expanded');
           if (isOnlyAriaExpanded) {
-            const hasThoughtTrigger = records.some(
-              (r) => r?.target?.getAttribute?.('data-testid') === 'thinking-collapsible-trigger'
+            const hasRelevantCollapsible = records.some(
+              (r) =>
+                r?.target?.getAttribute?.('data-testid') === 'thinking-collapsible-trigger' ||
+                isKeepExpandedCollapsibleTrigger(r?.target)
             );
-            if (hasThoughtTrigger) {
+            if (hasRelevantCollapsible) {
               scheduleThoughtTranslationsSync();
             }
             return;

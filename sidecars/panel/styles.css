@@ -4448,12 +4448,12 @@ html[data-standalone="true"] .app-shell {
   pointer-events: auto;
   user-select: none;
   font-family: var(--font-sans);
-  font-size: 12px;
-  font-weight: 450;
+  font-size: 14.5px;
+  font-weight: 500;
   font-stretch: 100%;
   font-variation-settings: normal;
-  line-height: 18px;
-  letter-spacing: 0.015em;
+  line-height: 22px;
+  letter-spacing: 0.01em;
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -4486,16 +4486,27 @@ html[data-standalone="true"] .app-shell {
 
 :host(.wm-capsule-host[data-dock="composer"]) .wm-multi-btn {
   padding: 0 7px;
+  font-size: 13px;
 }
 
 :host(.wm-capsule-host[data-dock="composer"]) .wm-capsule-btn {
   padding: 0 7px;
   gap: 5px;
+  font-size: 13.5px;
+}
+
+:host(.wm-capsule-host[data-dock="composer"]) .wm-slot-tag {
+  font-size: 12.5px;
+}
+
+:host(.wm-capsule-host[data-dock="composer"]) .wm-quota-pct,
+:host(.wm-capsule-host[data-dock="composer"]) .wm-ctx-pct {
+  font-size: 14px;
 }
 
 :host(.wm-capsule-host[data-dock="composer"]) .wm-ring-svg {
-  width: 13px;
-  height: 13px;
+  width: 13.5px;
+  height: 13.5px;
 }
 
 :host(.wm-capsule-host[data-dock="composer"]) .wm-ctx-seg {
@@ -4567,10 +4578,10 @@ html[data-standalone="true"] .app-shell {
     0 3px 10px -4px rgba(0, 0, 0, 0.55);
   border-radius: 999px;
   font-family: inherit;
-  font-size: 12px;
-  font-weight: 450;
-  line-height: 18px;
-  letter-spacing: 0.015em;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 22px;
+  letter-spacing: 0.01em;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
   -webkit-app-region: no-drag;
@@ -4660,8 +4671,8 @@ html[data-standalone="true"] .app-shell {
 
 .wm-multi-label {
   display: inline-block;
-  min-width: 46px;
-  line-height: 18px;
+  min-width: 50px;
+  line-height: 22px;
   text-align: left;
   color: #ffffff;
   white-space: nowrap;
@@ -4671,7 +4682,7 @@ html[data-standalone="true"] .app-shell {
 .wm-multi-btn.is-running .wm-multi-label,
 .wm-multi-btn.is-waiting .wm-multi-label {
   color: #ffffff;
-  font-weight: 500;
+  font-weight: 600;
 }
 
 /* 右侧主监控仪表盘：方案 A Apple Liquid Glass 液态玻璃长胶囊（纯合成层零频闪实现） */
@@ -4680,9 +4691,9 @@ html[data-standalone="true"] .app-shell {
   isolation: isolate;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   height: 27px;
-  padding: 0 12px;
+  padding: 0 11px;
   margin: 0;
   background-color: rgba(18, 22, 32, 0.78);
   background-image: linear-gradient(165deg, rgba(255, 255, 255, 0.095) 0%, rgba(196, 214, 245, 0.035) 100%);
@@ -4696,10 +4707,10 @@ html[data-standalone="true"] .app-shell {
     0 4px 14px -6px rgba(0, 0, 0, 0.62);
   border-radius: 999px;
   font-family: inherit;
-  font-size: 12px;
-  font-weight: 450;
-  line-height: 18px;
-  letter-spacing: 0.015em;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 22px;
+  letter-spacing: 0.01em;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
   -webkit-app-region: no-drag;
@@ -4739,16 +4750,16 @@ html[data-standalone="true"] .app-shell {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 18px;
-  line-height: 18px;
+  height: 22px;
+  line-height: 22px;
   flex-shrink: 0;
   color: var(--text-secondary);
 }
 
 .wm-slot-text {
   display: inline-block;
-  line-height: 18px;
-  letter-spacing: 0.015em;
+  line-height: 22px;
+  letter-spacing: 0.01em;
   font-variant-numeric: tabular-nums;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -4756,16 +4767,16 @@ html[data-standalone="true"] .app-shell {
   flex-shrink: 0;
 }
 
-/* 环形上下文指示器（固定预占宽度 58px：14px 环 + 5px 间距 + 完整容纳四字符 100%） */
+/* 环形上下文指示器（固定预占宽度 58px：14.5px 环 + 4.5px 间距 + 完整容纳 100%） */
 .wm-ctx-seg {
   justify-content: center;
-  gap: 5px;
+  gap: 4.5px;
   width: 58px;
 }
 
 .wm-ring-svg {
-  width: 14px;
-  height: 14px;
+  width: 14.5px;
+  height: 14.5px;
   flex-shrink: 0;
   transform: rotate(-90deg);
   overflow: visible;
@@ -4801,13 +4812,15 @@ html[data-standalone="true"] .app-shell {
   overflow: visible;
   text-overflow: clip;
   text-align: left;
-  font-weight: 500;
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 600;
   color: var(--text-primary);
 }
 
 .wm-sep {
   width: 1px;
-  height: 12px;
+  height: 13px;
   background: linear-gradient(180deg, transparent, rgba(220, 234, 255, 0.24) 50%, transparent);
   flex-shrink: 0;
 }
@@ -4871,9 +4884,9 @@ html[data-standalone="true"] .app-shell {
 
 .wm-slot-tag {
   display: inline-block;
-  font-size: 11px;
-  line-height: 18px;
-  font-weight: 500;
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: 600;
   color: #ffffff;
   white-space: nowrap;
   flex-shrink: 0;
@@ -4886,7 +4899,9 @@ html[data-standalone="true"] .app-shell {
   overflow: visible;
   text-overflow: clip;
   text-align: left;
-  font-weight: 500;
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 600;
   color: var(--text-primary);
 }
 

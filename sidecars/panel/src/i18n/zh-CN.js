@@ -470,7 +470,7 @@ export const I18N_MESSAGES_ZH_CN = Object.freeze({
   'settings.str.cliCapsuleToggle': 'CLI 底部状态胶囊',
   'settings.str.thoughtTranslateToggle': '思考过程中文对照',
   'settings.str.thoughtTranslateMode': '思考译文显示模式',
-  'settings.str.keepThinkingExpanded': '思考过程保持展开',
+  'settings.str.keepThinkingExpanded': '已工作/步骤/思考保持展开',
   'settings.str.thoughtModeBilingual': '中英对照',
   'settings.str.thoughtModeZhOnly': '仅看译文',
   'settings.str.show': '显示',

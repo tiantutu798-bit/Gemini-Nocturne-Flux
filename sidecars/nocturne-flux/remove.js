@@ -13,7 +13,9 @@ const ROOT_DIR = __dirname;
 const DATA_DIR = String(process.env.NOCTURNE_FLUX_PLUGIN_DATA || '').trim()
   ? path.resolve(String(process.env.NOCTURNE_FLUX_PLUGIN_DATA).trim())
   : ROOT_DIR;
-const PID_FILE = path.join(DATA_DIR, '.nocturne-flux.pid');
+const LEGACY_PID_FILE = path.join(DATA_DIR, '.nocturne-flux.pid');
+const LOCK_FILE = path.join(DATA_DIR, '.nocturne-flux.lock.json');
+const PEERS_FILE = path.join(DATA_DIR, '.nocturne-flux.peers.json');
 const builder = createFluxBuilder(ROOT_DIR);
 
 function readPort() {
@@ -31,21 +33,46 @@ function readPort() {
 }
 
 function stopDaemon() {
-  try {
-    if (!fs.existsSync(PID_FILE)) return false;
-    const raw = fs.readFileSync(PID_FILE, 'utf8').trim();
-    const pid = raw.startsWith('{') ? Number(JSON.parse(raw).pid) : parseInt(raw, 10);
-    if (Number.isInteger(pid) && pid > 0 && pid !== process.pid) {
-      try {
-        process.kill(pid, 'SIGTERM');
-        console.log(`[NocturneFlux] 已向守护进程 (PID ${pid}) 发送停止信号。`);
-      } catch {}
-    }
-    try { fs.unlinkSync(PID_FILE); } catch {}
-    return true;
-  } catch {
-    return false;
+  const pids = new Set();
+  const readPidFrom = (filePath) => {
+    try {
+      if (!fs.existsSync(filePath)) return;
+      const raw = fs.readFileSync(filePath, 'utf8').trim();
+      if (!raw) return;
+      if (raw.startsWith('{')) {
+        const parsed = JSON.parse(raw);
+        if (Number.isInteger(Number(parsed?.pid)) && Number(parsed.pid) > 0) {
+          pids.add(Number(parsed.pid));
+        } else {
+          for (const k of Object.keys(parsed || {})) {
+            const p = Number(k);
+            if (Number.isInteger(p) && p > 0) pids.add(p);
+          }
+        }
+      } else {
+        const p = parseInt(raw, 10);
+        if (Number.isInteger(p) && p > 0) pids.add(p);
+      }
+    } catch {}
+  };
+
+  readPidFrom(LOCK_FILE);
+  readPidFrom(PEERS_FILE);
+  readPidFrom(LEGACY_PID_FILE);
+
+  let stoppedAny = false;
+  for (const pid of pids) {
+    if (pid === process.pid) continue;
+    try {
+      process.kill(pid, 'SIGTERM');
+      console.log(`[NocturneFlux] 已向守护进程 (PID ${pid}) 发送停止信号。`);
+      stoppedAny = true;
+    } catch {}
   }
+  for (const f of [LOCK_FILE, PEERS_FILE, LEGACY_PID_FILE]) {
+    try { if (fs.existsSync(f)) fs.unlinkSync(f); } catch {}
+  }
+  return stoppedAny;
 }
 
 async function removeFromAllWindows() {

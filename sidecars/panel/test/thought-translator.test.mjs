@@ -18,6 +18,7 @@ import {
   clearThoughtClientTranslationCache,
   disposeThoughtTranslationsInViewport,
   extractThoughtParagraphs,
+  isKeepExpandedCollapsibleTrigger,
   shouldTranslateThoughtClient,
   syncThoughtTranslationsInViewport,
 } from '../src/components/widgets/ThoughtTranslatorWidget.js';
@@ -355,6 +356,223 @@ test('ThoughtTranslatorWidget defaults to zh_only with response typography, auto
     });
     assert.equal(content1.querySelector('section[data-ag-thought-zh="1"]'), null);
     assert.equal(mockDoc.getElementById('ag-usage-monitor-thought-zh-styles'), null);
+  } finally {
+    disposeThoughtTranslationsInViewport(mockDoc);
+    clearThoughtClientTranslationCache();
+    clearThoughtAutoExpandMemory();
+    globalThis.MutationObserver = prevMutationObserver;
+  }
+});
+
+test('Three-tier auto-expand cascades Worked-For -> Explored/Tool Group -> Thinking without touching command rows or popovers', async () => {
+  clearThoughtClientTranslationCache();
+  clearThoughtAutoExpandMemory();
+  const { document: mockDoc } = createMockDom();
+  const prevMutationObserver = globalThis.MutationObserver;
+  globalThis.MutationObserver = undefined;
+
+  try {
+    // 模拟真实 Antigravity 2.43+ 外层布局：sidebar-split 包裹左侧会话列表栏 + 右侧对话主视口
+    const sidebarSplit = mockDoc.createElement('div');
+    sidebarSplit.setAttribute('data-testid', 'sidebar-split');
+    const leftSidebar = mockDoc.createElement('div');
+    leftSidebar.setAttribute('data-testid', 'conversation-list-sidebar');
+    let sidebarBtnClicks = 0;
+    const sidebarProjectBtn = mockDoc.createElement('button');
+    sidebarProjectBtn.className = 'w-full text-left';
+    sidebarProjectBtn.setAttribute('aria-expanded', 'false');
+    sidebarProjectBtn.textContent = 'PGT-4D重建实验';
+    sidebarProjectBtn.click = () => { sidebarBtnClicks += 1; };
+    leftSidebar.appendChild(sidebarProjectBtn);
+    sidebarSplit.appendChild(leftSidebar);
+
+    const convView = mockDoc.createElement('div');
+    convView.setAttribute('data-testid', 'conversation-view');
+    convView.setAttribute('data-cascade-id', 'conv-3tier');
+    const viewport = mockDoc.createElement('div');
+    viewport.setAttribute('data-testid', 'autoscroll-viewport');
+    convView.appendChild(viewport);
+    sidebarSplit.appendChild(convView);
+    mockDoc.body.appendChild(sidebarSplit);
+
+    // Level 3: 嵌套在第二级内部的「思考了 12 秒」（折叠）
+    const thoughtWrap = mockDoc.createElement('div');
+    const trigL3 = mockDoc.createElement('button');
+    trigL3.setAttribute('data-testid', 'thinking-collapsible-trigger');
+    trigL3.setAttribute('aria-expanded', 'false');
+    trigL3.textContent = '思考了 12 秒';
+    const contentL3 = mockDoc.createElement('div');
+    const pL3 = mockDoc.createElement('p');
+    pL3.textContent = 'We should audit every pipeline step before modifying the reconstruction graph.';
+    contentL3.appendChild(pL3);
+    trigL3.click = () => {
+      const next = trigL3.getAttribute('aria-expanded') === 'true' ? 'false' : 'true';
+      trigL3.setAttribute('aria-expanded', next);
+      if (next === 'true' && !contentL3.parentNode) thoughtWrap.appendChild(contentL3);
+      if (next === 'false' && contentL3.parentNode) contentL3.remove();
+    };
+    thoughtWrap.appendChild(trigL3);
+
+    // 干扰项 1：单条命令执行行（div[role="button"]，绝对不能自动点开）
+    let cmdRowClicks = 0;
+    const cmdRow = mockDoc.createElement('div');
+    cmdRow.setAttribute('role', 'button');
+    cmdRow.setAttribute('aria-expanded', 'false');
+    cmdRow.textContent = '已执行 inspect TJR-M5-Validation 3DGS codebase';
+    cmdRow.click = () => { cmdRowClicks += 1; };
+
+    // Level 2: 无 data-testid 的「Explored files, ran commands」（折叠）
+    const groupWrap1 = mockDoc.createElement('div');
+    const trigL2A = mockDoc.createElement('button');
+    trigL2A.className = 'group flex items-center gap-1 text-left text-base px-2 min-h-8 py-1 rounded-lg w-full';
+    trigL2A.setAttribute('aria-expanded', 'false');
+    trigL2A.textContent = 'Explored files, ran commands';
+    const contentL2A = mockDoc.createElement('div');
+    contentL2A.appendChild(thoughtWrap);
+    contentL2A.appendChild(cmdRow);
+    trigL2A.click = () => {
+      const next = trigL2A.getAttribute('aria-expanded') === 'true' ? 'false' : 'true';
+      trigL2A.setAttribute('aria-expanded', next);
+      if (next === 'true' && !contentL2A.parentNode) groupWrap1.appendChild(contentL2A);
+      if (next === 'false' && contentL2A.parentNode) contentL2A.remove();
+    };
+    groupWrap1.appendChild(trigL2A);
+
+    // 同名第二条 Level 2（验证手动关掉第一条不会误伤同名第二条）
+    const groupWrap2 = mockDoc.createElement('div');
+    const trigL2B = mockDoc.createElement('button');
+    trigL2B.className = 'group flex items-center gap-1 text-left text-base px-2 min-h-8 py-1 rounded-lg w-full';
+    trigL2B.setAttribute('aria-expanded', 'false');
+    trigL2B.textContent = 'Explored files, ran commands';
+    trigL2B.click = () => {
+      const next = trigL2B.getAttribute('aria-expanded') === 'true' ? 'false' : 'true';
+      trigL2B.setAttribute('aria-expanded', next);
+    };
+    groupWrap2.appendChild(trigL2B);
+
+    // Level 2C：真实 2.43+ 带显式 data-testid="tool-group-collapsible" 的步骤分组
+    const groupWrap3 = mockDoc.createElement('div');
+    const trigL2C = mockDoc.createElement('button');
+    trigL2C.setAttribute('data-testid', 'tool-group-collapsible');
+    trigL2C.className = 'group flex items-center gap-1 text-left text-base px-2 min-h-8 py-1 rounded-lg w-full';
+    trigL2C.setAttribute('aria-expanded', 'false');
+    trigL2C.textContent = 'Ran command, edited file';
+    trigL2C.click = () => {
+      const next = trigL2C.getAttribute('aria-expanded') === 'true' ? 'false' : 'true';
+      trigL2C.setAttribute('aria-expanded', next);
+    };
+    groupWrap3.appendChild(trigL2C);
+
+    // 干扰项 4：system-message-row 中的后台任务完成通知卡片（无 data-testid 但不可误展开）
+    let sysNoticeClicks = 0;
+    const sysRow = mockDoc.createElement('div');
+    sysRow.setAttribute('data-testid', 'system-message-row');
+    const sysNoticeBtn = mockDoc.createElement('button');
+    sysNoticeBtn.className = 'group flex items-center gap-1 text-left text-base px-2 min-h-8 py-1 rounded-lg w-full';
+    sysNoticeBtn.setAttribute('aria-expanded', 'false');
+    sysNoticeBtn.textContent = 'Benchmark real P01 plant rendering speed finished';
+    sysNoticeBtn.click = () => { sysNoticeClicks += 1; };
+    sysRow.appendChild(sysNoticeBtn);
+
+    // Level 1: 「已工作 3m」（初始折叠，点击后才把内部 div 挂载到 DOM）
+    const workedWrap = mockDoc.createElement('div');
+    const trigL1 = mockDoc.createElement('button');
+    trigL1.setAttribute('data-testid', 'worked-for-collapsible');
+    trigL1.setAttribute('aria-expanded', 'false');
+    trigL1.textContent = '已工作 3m';
+    const contentL1 = mockDoc.createElement('div');
+    contentL1.appendChild(groupWrap1);
+    contentL1.appendChild(groupWrap2);
+    contentL1.appendChild(groupWrap3);
+    contentL1.appendChild(sysRow);
+    trigL1.click = () => {
+      const next = trigL1.getAttribute('aria-expanded') === 'true' ? 'false' : 'true';
+      trigL1.setAttribute('aria-expanded', next);
+      if (next === 'true' && !contentL1.parentNode) workedWrap.appendChild(contentL1);
+      if (next === 'false' && contentL1.parentNode) contentL1.remove();
+    };
+    workedWrap.appendChild(trigL1);
+    viewport.appendChild(workedWrap);
+
+    // 干扰项 2：Fork 弹窗图标按钮（button.agy-button[aria-haspopup="dialog"]）
+    let forkClicks = 0;
+    const forkBtn = mockDoc.createElement('button');
+    forkBtn.className = 'agy-button agy-button-icon';
+    forkBtn.setAttribute('aria-haspopup', 'dialog');
+    forkBtn.setAttribute('aria-expanded', 'false');
+    forkBtn.click = () => { forkClicks += 1; };
+    viewport.appendChild(forkBtn);
+
+    // 干扰项 3：输入框内模型选择器按钮
+    let modelBtnClicks = 0;
+    const inputBox = mockDoc.createElement('div');
+    inputBox.setAttribute('data-testid', 'agent-input-box');
+    const modelBtn = mockDoc.createElement('button');
+    modelBtn.setAttribute('data-testid', 'model-selector-trigger');
+    modelBtn.setAttribute('aria-expanded', 'false');
+    modelBtn.textContent = 'Gemini Neon 极高';
+    modelBtn.click = () => { modelBtnClicks += 1; };
+    inputBox.appendChild(modelBtn);
+    convView.appendChild(inputBox);
+
+    assert.equal(isKeepExpandedCollapsibleTrigger(trigL1), true);
+    assert.equal(isKeepExpandedCollapsibleTrigger(trigL2C), true);
+    assert.equal(isKeepExpandedCollapsibleTrigger(cmdRow), false);
+    assert.equal(isKeepExpandedCollapsibleTrigger(forkBtn), false);
+    assert.equal(isKeepExpandedCollapsibleTrigger(modelBtn), false);
+    assert.equal(isKeepExpandedCollapsibleTrigger(sidebarProjectBtn), false);
+    assert.equal(isKeepExpandedCollapsibleTrigger(sysNoticeBtn), false);
+
+    const mockTranslateFn = async (payload) => ({
+      ok: true,
+      targetLang: payload.targetLang,
+      items: payload.segments.map((seg) => ({
+        text: seg,
+        translated: '在修改重建管线前，我们应先审查每一步流程。',
+        skipped: false,
+        cached: false,
+        error: null,
+      })),
+    });
+
+    const settings = {
+      enableThoughtTranslation: true,
+      thoughtTranslationMode: 'zh_only',
+      keepThinkingExpanded: true,
+    };
+
+    // 触发一次同步，等待级联定时器自动把 Level 1 -> Level 2 -> Level 3 全部铺开并译出中文
+    syncThoughtTranslationsInViewport({ rootDoc: mockDoc, settings, translateFn: mockTranslateFn });
+    await new Promise((r) => setTimeout(r, 150));
+
+    assert.equal(trigL1.getAttribute('aria-expanded'), 'true', 'Level 1 (worked-for) must auto-expand');
+    assert.equal(trigL2A.getAttribute('aria-expanded'), 'true', 'Level 2 (Explored group A) must auto-expand');
+    assert.equal(trigL2B.getAttribute('aria-expanded'), 'true', 'Level 2 (Explored group B) must auto-expand');
+    assert.equal(trigL2C.getAttribute('aria-expanded'), 'true', 'Level 2 (tool-group-collapsible) must auto-expand');
+    assert.equal(trigL3.getAttribute('aria-expanded'), 'true', 'Level 3 (thinking) inside Level 2 must auto-expand');
+    assert.equal(cmdRowClicks, 0, 'Command execution row div[role="button"] must NEVER be auto-expanded');
+    assert.equal(forkClicks, 0, 'Fork dialog icon button must NEVER be auto-expanded');
+    assert.equal(modelBtnClicks, 0, 'Composer model selector trigger must NEVER be auto-expanded');
+    assert.equal(sidebarBtnClicks, 0, 'Left sidebar project button must NEVER be auto-expanded');
+    assert.equal(sysNoticeClicks, 0, 'Background task finished system-message-row button must NEVER be auto-expanded');
+
+    const zhBox = contentL3.querySelector('section[data-ag-thought-zh="1"]');
+    assert.ok(zhBox, 'Nested Level 3 thinking block must render Chinese translation automatically');
+    assert.equal(zhBox.querySelector('p.wm-thought-zh-p')?.textContent, '在修改重建管线前，我们应先审查每一步流程。');
+
+    // 用户手动点击关闭 Level 2A：只保持 2A 关闭，不误伤同名 2B
+    mockDoc.dispatchEvent({ type: 'click', target: trigL2A });
+    trigL2A.setAttribute('aria-expanded', 'false');
+    trigL2B.setAttribute('aria-expanded', 'false'); // 模拟宿主自动合上 2B
+    syncThoughtTranslationsInViewport({ rootDoc: mockDoc, settings, translateFn: mockTranslateFn });
+    assert.equal(trigL2A.getAttribute('aria-expanded'), 'false', 'Manually closed Level 2A must stay closed');
+    assert.equal(trigL2B.getAttribute('aria-expanded'), 'true', 'Unclosed same-title Level 2B must still auto-expand');
+
+    // 用户手动点击关闭 Level 1（已工作 3m）：之后同步不再自动弹开
+    mockDoc.dispatchEvent({ type: 'click', target: trigL1 });
+    trigL1.setAttribute('aria-expanded', 'false');
+    syncThoughtTranslationsInViewport({ rootDoc: mockDoc, settings, translateFn: mockTranslateFn });
+    assert.equal(trigL1.getAttribute('aria-expanded'), 'false', 'Manually closed Level 1 must stay closed');
   } finally {
     disposeThoughtTranslationsInViewport(mockDoc);
     clearThoughtClientTranslationCache();

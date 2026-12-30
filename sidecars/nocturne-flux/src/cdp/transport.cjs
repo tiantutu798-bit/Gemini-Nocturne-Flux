@@ -15,17 +15,24 @@ function isEligibleTarget(target) {
     lowUrl.startsWith('chrome-extension:') ||
     lowUrl.startsWith('edge:') ||
     lowUrl.startsWith('blob:') ||
-    lowUrl.startsWith('plugin:')
+    lowUrl.startsWith('plugin:') ||
+    lowUrl.startsWith('vscode-file://') ||
+    lowUrl.startsWith('vscode-webview://')
   ) {
+    return false;
+  }
+  // 严禁桌面端 Nocturne Flux 跨界注入 Antigravity IDE（IDE 由独立插件 antigravity-ide-plugin 专责托管）
+  if (/[?&]extensionview=true(?:&|$)/i.test(lowUrl) || /\bantigravity\s+ide\b/i.test(title)) {
     return false;
   }
   if (/^(?:untitled|launchpad)$/i.test(title) || /\/launchpad(?:\.html)?(?:[?#]|$)/i.test(lowUrl)) return false;
 
-  if (lowUrl.startsWith('vscode-file://') || lowUrl.startsWith('app://')) {
+  if (lowUrl.startsWith('app://')) {
     return true;
   }
   if (lowUrl.startsWith('file://')) {
-    return /workbench|antigravity/i.test(lowUrl) || /\bantigravity\b/i.test(title);
+    if (/antigravity[\s%20_-]+ide|workbench/i.test(lowUrl)) return false;
+    return /antigravity/i.test(lowUrl) || /\bantigravity\b/i.test(title);
   }
 
   const m = /^(https?):\/\/(127\.0\.0\.1|localhost|\[::1\])(?::\d+)?(\/[^?#]*)?(?:[?#]|$)/i.exec(url);
